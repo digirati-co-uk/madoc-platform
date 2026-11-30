@@ -1,6 +1,7 @@
 import { CaptureModel } from '../types/capture-model';
 import { BaseSelector } from '../types/selector-types';
 import { isEntityList } from './is-entity';
+import { resolveSelector } from './resolve-selector';
 
 export function serialiseCaptureModel<T = any>(
   model: CaptureModel['document'],
@@ -12,8 +13,11 @@ export function serialiseCaptureModel<T = any>(
 
   const newDoc = {} as any;
   const metadataAgg = metadataAggregate ? metadataAggregate.aggregate : {};
-  const isSelectorValid = (selector?: BaseSelector) =>
-    selector && selector.state && (selector.type === 'box-selector' || selector.type === 'polygon-selector');
+  const getSelectorState = (selector?: BaseSelector) => {
+    if (!selector) return undefined;
+    const resolved = resolveSelector(selector, undefined, true);
+    return resolved.type === 'box-selector' || resolved.type === 'polygon-selector' ? resolved.state : undefined;
+  };
 
   if (properties.length === 0) {
     return undefined; // Always return undefined if there are no properties.
@@ -41,9 +45,10 @@ export function serialiseCaptureModel<T = any>(
             : undefined
         );
         if (typeof serialised !== 'undefined') {
-          if (addSelectors && isSelectorValid(modelTemplate[0].selector)) {
+          const selector = addSelectors ? getSelectorState(modelTemplate[0].selector) : undefined;
+          if (selector) {
             newDoc[prop] = {
-              selector: modelTemplate[0].selector?.state,
+              selector,
               properties: serialised,
             };
           } else {
@@ -53,11 +58,8 @@ export function serialiseCaptureModel<T = any>(
         continue;
       }
 
-      const shouldNormalise = normalisedValueLists
-        ? !!modelTemplate.find(template => {
-            return isSelectorValid(template.selector);
-          })
-        : false;
+      const shouldNormalise =
+        addSelectors && normalisedValueLists && modelTemplate.some(template => getSelectorState(template.selector));
 
       newDoc[prop] = modelTemplate
         .map(template => {
@@ -72,17 +74,15 @@ export function serialiseCaptureModel<T = any>(
               : undefined
           );
 
-          if (addSelectors && isSelectorValid(modelTemplate[0].selector)) {
+          if (serialised === undefined) return undefined;
+          const selector = addSelectors ? getSelectorState(template.selector) : undefined;
+          if (selector) {
             return {
-              selector: modelTemplate[0].selector?.state,
+              selector,
               properties: serialised,
             };
           } else {
-            if (shouldNormalise) {
-              return { properties: serialised };
-            }
-
-            return serialised;
+            return shouldNormalise ? { properties: serialised } : serialised;
           }
         })
         // Filter any undefined documents.
@@ -98,13 +98,10 @@ export function serialiseCaptureModel<T = any>(
         // Null indicates that no user has edited it as a default from the model.
         if (value !== null && typeof value !== 'undefined') {
           // When a selector is present
-          if (
-            addSelectors &&
-            // Only supporting box selectors presently.
-            isSelectorValid(modelTemplate[0].selector)
-          ) {
+          const selector = addSelectors ? getSelectorState(modelTemplate[0].selector) : undefined;
+          if (selector) {
             newDoc[prop] = {
-              selector: modelTemplate[0].selector?.state,
+              selector,
               [rdfValue ? '@value' : 'value']: value,
             };
           } else {
@@ -114,23 +111,16 @@ export function serialiseCaptureModel<T = any>(
         continue;
       }
 
-      const shouldNormalise = normalisedValueLists
-        ? !!modelTemplate.find(template => {
-            return isSelectorValid(template.selector);
-          })
-        : false;
+      const shouldNormalise =
+        addSelectors && normalisedValueLists && modelTemplate.some(template => getSelectorState(template.selector));
 
       newDoc[prop] = modelTemplate
         .map(template => {
-          if (
-            addSelectors &&
-            // Only supporting box selectors presently.
-            template.selector &&
-            template.selector.state &&
-            template.selector.type === 'box-selector'
-          ) {
+          if (template.value === null || template.value === undefined) return undefined;
+          const selector = addSelectors ? getSelectorState(template.selector) : undefined;
+          if (selector) {
             return {
-              selector: template.selector.state,
+              selector,
               [rdfValue ? '@value' : 'value']: template.value,
             };
           } else {

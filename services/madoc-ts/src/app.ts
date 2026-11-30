@@ -7,6 +7,7 @@ import Ajv from 'ajv';
 import { strategies } from './auth';
 import { bounceQueue } from './cron/bounce-queue';
 import { checkExpiredManifests } from './cron/check-expired-manifests';
+import { cleanProjectExportStaging } from './cron/clean-project-export-staging';
 import './frontend/shared/plugins/globals';
 import { CompletionsExtension } from './extensions/completions/extension';
 import { createPluginManager } from './middleware/create-plugin-manager';
@@ -169,6 +170,18 @@ export async function createApp(config: ExternalConfig, env: EnvConfig) {
         await pool.connect(async connection => {
           await checkExpiredManifests({ ...app.context, connection } as any, fireDate);
         });
+      })
+    );
+
+    (app.context.cron as CronJobs).addJob(
+      'clean-project-export-staging',
+      'Remove expired project export working files',
+      schedule.scheduleJob('20 3 * * *', async function () {
+        try {
+          await cleanProjectExportStaging(pool);
+        } catch (error) {
+          console.error('Could not clean expired project export staging', error);
+        }
       })
     );
 

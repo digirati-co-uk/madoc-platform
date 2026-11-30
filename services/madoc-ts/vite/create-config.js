@@ -105,6 +105,8 @@ export function createConfig(name, entry) {
           'module',
           'url',
           'stream',
+          'stream/promises',
+          'timers/promises',
           'readline',
           'whatwg-url',
           'zlib',

@@ -58,18 +58,24 @@ export const canvasAnnotationExport: ExportConfig = {
   },
 
   async exportData(subject, options) {
-    const project = options.config && options.config.project_id ? parseUrn(options.config.project_id) : undefined;
+    const selection = options.config?.project_id;
+    const uri = typeof selection === 'string' ? selection : selection?.uri;
+    const project = uri ? parseUrn(uri) : undefined;
+    const projectId =
+      project?.type === 'project' ? project.id : options.context?.type === 'project' ? options.context.id : undefined;
+    const format = options.config?.format || 'w3c-annotation';
 
     const resp = await options.api.getSiteCanvasPublishedModels(subject.id, {
-      project_id: project?.id,
-      format: options.config.format || 'w3c-annotation',
+      project_id: projectId,
+      format,
+      include_image_regions: format === 'w3c-annotation' || undefined,
+      include_unlocated: options.config?.include_unlocated || undefined,
     });
 
     return [
       ExportFile.json(
         resp,
-        `/manifests/${options.subjectParent?.id}/annotations/${project?.id || 'unknown'}/${options.config.format ||
-          'json'}/${subject.id}.json`,
+        `/manifests/${options.subjectParent?.id}/annotations/${projectId || 'unknown'}/${format}/${subject.id}.json`,
         true
       ),
     ];

@@ -1,14 +1,12 @@
 import React from 'react';
-import { useMutation } from 'react-query';
-import { useParams } from 'react-router-dom';
 import { FilePreview } from '../../../../shared/components/FilePreview';
-import { useApi } from '../../../../shared/hooks/use-api';
-import { Button } from '../../../../shared/navigation/Button';
 import { UniversalComponent } from '../../../../types';
 import { createUniversalComponent } from '../../../../shared/utility/create-universal-component';
 import { usePaginatedData } from '../../../../shared/hooks/use-data';
 import { JsonProjectTemplate } from '../../../../../extensions/projects/types';
 import { BuildProjectExport } from '../../../features/build-project-export';
+import { StandardProjectExport } from '../../../features/standard-project-export';
+import { ViewProjectExports } from '../../../features/view-project-exports';
 
 type ProjectExportType = {
   params: { id: string };
@@ -31,6 +29,9 @@ export const ProjectExportTab: UniversalComponent<ProjectExportType> = createUni
           />
         ) : null}
         <h2>Export data</h2>
+        <StandardProjectExport />
+        <ViewProjectExports hideCreate title="Recent exports" />
+        <h3>Custom export</h3>
         <BuildProjectExport />
       </>
     );

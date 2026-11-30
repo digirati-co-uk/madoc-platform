@@ -1,7 +1,8 @@
 import { parseModelTarget } from '../../../../utility/parse-model-target';
 import { ExportFile } from '../../server-export';
 import type { ExportConfig, ExportDataOptions, ExportFileDefinition, SupportedExportResource } from '../../types';
-import { getValue } from '@iiif/helpers';
+import type { ApiClient } from '../../../../gateway/api';
+import { readExportTargets } from '../../utils/read-export-targets';
 import {
   isTabularCellFlagged,
   parseTabularCellFlags,
@@ -15,18 +16,12 @@ import {
   hasTabularCellFlagsProperty,
 } from './tabular-export-order';
 
-const labelCache: {
-  manifestLabels: Record<string, { label?: string; uri?: string }>;
-  canvasLabels: Record<string, { label?: string; uri?: string }>;
-} = {
-  manifestLabels: {},
-  canvasLabels: {},
-};
+type FieldRevision = Awaited<ReturnType<ApiClient['getProjectFieldsRaw']>>[number];
 
-const missingUriLogged = {
-  manifest: new Set<string>(),
-  canvas: new Set<string>(),
-};
+interface CsvDocument {
+  document: FieldRevision;
+  fields: Map<string, FieldRevision[]>;
+}
 
 function formatTabularCellReview(flag: TabularCellFlag): string {
   const base = `row ${flag.rowIndex + 1}, column ${flag.columnKey}`;
@@ -52,122 +47,16 @@ function getTabularCellReviewColumns(value: unknown): {
   };
 }
 
-async function fetchLabels(api: any, manifestIds: number[], canvasIds: number[]) {
-  const uniqueManifestIds = Array.from(new Set(manifestIds.filter(id => id !== undefined)));
-  const uniqueCanvasIds = Array.from(new Set(canvasIds.filter(id => id !== undefined)));
-
-  const newManifestIds = uniqueManifestIds.filter(id => !labelCache.manifestLabels[id.toString()]);
-  const newCanvasIds = uniqueCanvasIds.filter(id => !labelCache.canvasLabels[id.toString()]);
-
-  function extractOriginalUri(resource: any): string | undefined {
-    if (!resource) return undefined;
-
-    const preferredKeys = [
-      'id',
-      '@id',
-      'source',
-      'originalId',
-      'original_id',
-      'iiifId',
-      'iiif_id',
-      'iiifUri',
-      'iiif_uri',
-      'uri',
-      'url',
-      'sourceId',
-      'source_id',
-    ];
-
-    const isLikelyUri = (v: any) =>
-      typeof v === 'string' &&
-      v.length > 3 &&
-      (v.startsWith('http://') || v.startsWith('https://') || v.startsWith('urn:'));
-
-    const visited = new Set<any>();
-
-    const scan = (obj: any, depth: number): string | undefined => {
-      if (!obj || depth < 0) return undefined;
-      if (typeof obj !== 'object') return undefined;
-      if (visited.has(obj)) return undefined;
-      visited.add(obj);
-
-      for (const key of preferredKeys) {
-        const value = (obj as any)[key];
-        if (isLikelyUri(value)) return value;
-      }
-      if (typeof (obj as any).id === 'string' && (obj as any).id.length > 3) {
-        return (obj as any).id;
-      }
-      if (typeof (obj as any)['@id'] === 'string' && (obj as any)['@id'].length > 3) {
-        return (obj as any)['@id'];
-      }
-
-      for (const value of Object.values(obj)) {
-        if (value && typeof value === 'object') {
-          const found = scan(value, depth - 1);
-          if (found) return found;
-        }
-      }
-
-      return undefined;
-    };
-
-    return scan(resource, 3);
-  }
-
-  if (newManifestIds.length > 0) {
-    const manifests = await Promise.all(
-      newManifestIds.map(async id => ({ id, response: await api.getManifestById(id) }))
-    );
-
-    manifests.forEach(({ id, response }) => {
-      const manifest = response.manifest;
-      if (manifest) {
-        const uri = extractOriginalUri(manifest);
-
-        labelCache.manifestLabels[id.toString()] = {
-          label: getValue(manifest.label),
-          uri,
-        };
-
-        if (!uri && !missingUriLogged.manifest.has(id.toString())) {
-          missingUriLogged.manifest.add(id.toString());
-          console.warn('CSV export: missing manifest URI', { id, keys: Object.keys(manifest) });
-        }
-      } else {
-        console.warn('CSV export: missing manifest (no response.manifest)', { id });
-      }
-    });
-  }
-
-  if (newCanvasIds.length > 0) {
-    const canvases = await Promise.all(newCanvasIds.map(async id => ({ id, response: await api.getCanvasById(id) })));
-
-    canvases.forEach(({ id, response }) => {
-      const canvas = response.canvas;
-      if (canvas) {
-        const uri = extractOriginalUri(canvas) || extractOriginalUri(response);
-        labelCache.canvasLabels[id.toString()] = {
-          label: getValue(canvas.label),
-          uri,
-        };
-        if (!uri && !missingUriLogged.canvas.has(id.toString())) {
-          missingUriLogged.canvas.add(id.toString());
-          console.warn('CSV export: missing canvas URI', { id, keys: Object.keys(canvas) });
-        }
-      }
-    });
-  }
-
-  return { manifestLabels: labelCache.manifestLabels, canvasLabels: labelCache.canvasLabels };
-}
-
 export const projectCsvSimpleExport: ExportConfig = {
   type: 'project-csv-simple-export',
   supportedTypes: ['project'],
   metadata: {
     label: { en: ['Simple CSV Export'] },
-    description: { en: ['Exports simple capture models to CSV (no nested models)'] },
+    description: {
+      en: [
+        'Exports one summary row per document using one effective value per field. Use Field occurrences CSV for repeats and regions.',
+      ],
+    },
   },
   configuration: {
     defaultValues: {
@@ -212,7 +101,7 @@ export const projectCsvSimpleExport: ExportConfig = {
     try {
       const project = await options.api.getProject(subject.id);
       fieldOrderMap = getTabularFieldOrderMap(project?.template_config);
-      isTabularProject = hasTabularCellFlagsProperty(project?.template_config);
+      isTabularProject = fieldOrderMap.size > 0 || hasTabularCellFlagsProperty(project?.template_config);
     } catch (err) {
       console.warn('CSV export: failed to load project template config for field ordering', {
         projectId: subject.id,
@@ -226,24 +115,17 @@ export const projectCsvSimpleExport: ExportConfig = {
     });
     isTabularProject = isTabularProject || allPublished.some((item: any) => item.key === TABULAR_CELL_FLAGS_PROPERTY);
 
-    const rowRecord: Record<string, any> = {};
+    const documents = new Map<string, CsvDocument>();
     const manifestIds: number[] = [];
     const canvasIds: number[] = [];
 
     for (const item of allPublished) {
-      rowRecord[item.doc_id] = rowRecord[item.doc_id] || {
-        target: item.target,
-        model_id: item.model_id,
-        doc_id: item.doc_id,
-        __fields: [],
-      };
-
-      if (!rowRecord[item.doc_id].__fields.includes(item.key)) {
-        rowRecord[item.doc_id].__fields.push(item.key);
-      }
-
-      rowRecord[item.doc_id][item.key] = rowRecord[item.doc_id][item.key] || [];
-      rowRecord[item.doc_id][item.key].push({ value: item.value, id: item.id, revises: item.revises });
+      const key = `${item.model_id}/${item.doc_id}`;
+      const document = documents.get(key) ?? { document: item, fields: new Map<string, FieldRevision[]>() };
+      const revisions = document.fields.get(item.key) ?? [];
+      revisions.push(item);
+      document.fields.set(item.key, revisions);
+      documents.set(key, document);
 
       const target = parseModelTarget(item.target);
       if (target.manifest && target.manifest.id !== undefined) {
@@ -254,58 +136,51 @@ export const projectCsvSimpleExport: ExportConfig = {
       }
     }
 
-    const { manifestLabels, canvasLabels } = await fetchLabels(options.api, manifestIds, canvasIds);
+    const { manifests, canvases } = await readExportTargets(options.api, manifestIds, canvasIds);
 
-    function findBest(fields: any[]) {
-      const revises = fields.map(r => r.revises);
-      return fields.filter(r => !revises.includes(r.id)).pop() || fields[0];
+    function findBest(fields: FieldRevision[]) {
+      const revised = new Set(fields.map(r => r.revises));
+      return fields.reduce((best, candidate) => (revised.has(candidate.id) ? best : candidate), fields[0]);
     }
 
-    const mappedList = Object.entries(rowRecord)
-      .map(([, record]) => {
-        const newRecord: any = {
-          model_id: record.model_id,
-          doc_id: record.doc_id,
-        };
-
-        if (record.__fields) {
-          const orderedFields = [...record.__fields].sort((leftFieldKey: string, rightFieldKey: string) =>
-            compareFieldKeysByTabularOrder(leftFieldKey, rightFieldKey, fieldOrderMap)
-          );
-
-          for (const field of orderedFields) {
-            const value = findBest(record[field])?.value;
-            if (field === TABULAR_CELL_FLAGS_PROPERTY) {
-              Object.assign(newRecord, getTabularCellReviewColumns(value));
-              continue;
-            }
-            newRecord[field] = value;
-          }
-
-          const target = parseModelTarget(record.target);
-          if (target.manifest && target.manifest.id !== undefined) {
-            const manifest = manifestLabels[target.manifest.id.toString()];
-            newRecord.manifest = target.manifest.id;
-            newRecord.manifest_uri = manifest?.uri;
-            newRecord.manifest_label = manifest?.label;
-          }
-          if (target.canvas && target.canvas.id !== undefined) {
-            const canvas = canvasLabels[target.canvas.id.toString()];
-            newRecord.canvas = target.canvas.id;
-            newRecord.canvas_uri = canvas?.uri;
-            newRecord.canvas_label = canvas?.label;
-          }
-          return newRecord;
+    const mappedList = Array.from(documents.values(), ({ document, fields }) => {
+      const row: Record<string, unknown> = { model_id: document.model_id, doc_id: document.doc_id };
+      const orderedFields = [...fields].sort(([left], [right]) =>
+        compareFieldKeysByTabularOrder(left, right, fieldOrderMap)
+      );
+      for (const [field, revisions] of orderedFields) {
+        const value: unknown = findBest(revisions)?.value;
+        if (field === TABULAR_CELL_FLAGS_PROPERTY) {
+          Object.assign(row, getTabularCellReviewColumns(value));
+        } else {
+          Object.defineProperty(row, field, { value, enumerable: true, configurable: true, writable: true });
         }
-        return false;
-      })
-      .filter(Boolean) as any[];
+      }
 
-    if (!isTabularProject) {
-      return [await ExportFile.csv(mappedList, 'project-data/data.csv')];
-    }
+      const target = parseModelTarget(document.target);
+      if (target.manifest?.id !== undefined) {
+        const manifest = manifests.get(target.manifest.id);
+        row.manifest = target.manifest.id;
+        row.manifest_uri = manifest?.uri;
+        row.manifest_label = manifest?.label;
+      }
+      if (target.canvas?.id !== undefined) {
+        const canvas = canvases.get(target.canvas.id);
+        row.canvas = target.canvas.id;
+        row.canvas_uri = canvas?.uri;
+        row.canvas_label = canvas?.label;
+      }
+      return row;
+    });
 
-    const columns = [...new Set(['model_id', 'doc_id', ...fieldOrderMap.keys(), ...mappedList.flatMap(Object.keys)])];
+    const columns = [
+      ...new Set([
+        'model_id',
+        'doc_id',
+        ...(isTabularProject ? fieldOrderMap.keys() : []),
+        ...mappedList.flatMap(Object.keys),
+      ]),
+    ];
     const completeRows = mappedList.map(record =>
       Object.fromEntries(columns.map(column => [column, record[column] ?? '']))
     );

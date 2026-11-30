@@ -20,7 +20,7 @@ import { plainTextSource } from '../extensions/capture-models/DynamicDataSources
 import { ExtensionManager } from '../extensions/extension-manager';
 import { NotificationExtension } from '../extensions/notifications/extension';
 import { getDefaultPageBlockDefinitions } from '../extensions/page-blocks/default-definitions';
-import { ExportResourceRequest } from '../extensions/project-export/types';
+import type { ProjectExportCreateInput } from '../extensions/project-export/standard-plan';
 import { PageBlockExtension } from '../extensions/page-blocks/extension';
 import { MediaExtension } from '../extensions/media/extension';
 import { ProjectExportExtension } from '../extensions/project-export/extension';
@@ -950,18 +950,31 @@ export class ApiClient {
     });
   }
 
-  async createProjectExport(
-    id: string,
-    options: {
-      label: string;
-      summary?: string;
-      request: Omit<ExportResourceRequest, 'subject' | 'context'>;
-    }
-  ) {
+  async createProjectExport(id: string, options: ProjectExportCreateInput) {
     return this.request<{ task: ExportResourceTask }>(`/api/madoc/projects/${id}/export`, {
       method: 'POST',
       body: options,
     });
+  }
+
+  async retryProjectExport(id: string, taskId: string) {
+    return this.request<{ task: ExportResourceTask }>(
+      `/api/madoc/projects/${encodeURIComponent(id)}/export/${encodeURIComponent(taskId)}/retry`,
+      { method: 'POST' }
+    );
+  }
+
+  getProjectExportDownloadUrl(id: string, taskId: string) {
+    return this.projectExportFileUrl(id, taskId, 'download');
+  }
+
+  getProjectExportErrorsUrl(id: string, taskId: string) {
+    return this.projectExportFileUrl(id, taskId, 'errors');
+  }
+
+  private projectExportFileUrl(id: string, taskId: string, file: 'download' | 'errors') {
+    const site = this.getSiteSlug();
+    return `/s/${encodeURIComponent(site || 'default')}/madoc/api/projects/${encodeURIComponent(id)}/export/${encodeURIComponent(taskId)}/${file}`;
   }
 
   async getProjectDeletionSummary(id: number) {
@@ -1405,7 +1418,9 @@ export class ApiClient {
   }
 
   async getAnnotationPages(resourceId: number, summary = false) {
-    return this.request<{ pages: AnnotationPageRecord[] }>(`/api/madoc/iiif/resources/${resourceId}/annotations${summary ? '?summary=true' : ''}`);
+    return this.request<{ pages: AnnotationPageRecord[] }>(
+      `/api/madoc/iiif/resources/${resourceId}/annotations${summary ? '?summary=true' : ''}`
+    );
   }
 
   async addAnnotationPage(resourceId: number, body: AnnotationPageInput) {
@@ -1768,6 +1783,8 @@ export class ApiClient {
     target_type?: string;
     derived_from?: string;
     all_derivatives?: boolean;
+    page?: number;
+    _all?: boolean;
   }) {
     return this.crowdsourcing.getAllCaptureModels(query);
   }
@@ -2893,6 +2910,9 @@ export class ApiClient {
         value: any;
         revision: string;
         revises: string;
+        selector?: import('../frontend/shared/capture-models/types/selector-types').BaseSelector | null;
+        document_selector?: import('../frontend/shared/capture-models/types/selector-types').BaseSelector | null;
+        status?: string | null;
         target: CaptureModel['target'];
       }>
     >(`/api/madoc/projects/${projectId}/raw-model-fields?${stringify(query)}`);

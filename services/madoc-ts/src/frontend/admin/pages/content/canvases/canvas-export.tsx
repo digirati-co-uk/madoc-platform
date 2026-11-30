@@ -17,7 +17,7 @@ export function CanvasExport() {
   const items = useProjectExports('canvas');
   const [selectedType, setSelected] = useState<string>('');
   const [config, setConfig] = useState<any>();
-  const [{ data, isLoading }, selected, expectedFiles] = useExportResourcePreview(selectedType, {
+  const [{ data, isLoading }, selected] = useExportResourcePreview(selectedType, {
     subject: { id: Number(params.id), type: 'canvas' },
     subjectParent: { id: Number(params.manifestId), type: 'manifest' },
     config: config,
@@ -49,6 +49,7 @@ export function CanvasExport() {
   return (
     <div>
       <h2>Canvas export</h2>
+      <p className="text-[#555]">Pick a format to preview the files it produces for this canvas and download them.</p>
       <RichSelectionGrid
         selected={[selectedType]}
         // onSelect={id => setSelected(s => (s.indexOf(id) === -1 ? [...s, id] : s.filter(i => i !== id)))}
@@ -74,8 +75,9 @@ export function CanvasExport() {
         </EditShorthandCaptureModel>
       ) : null}
 
+      {!selectedType ? <p className="text-[#555]">Choose a format to preview its files.</p> : null}
       {selected && isLoading ? (
-        <EmptyState>
+        <EmptyState role="status" aria-label="Preparing preview">
           <Spinner stroke="#000" />
         </EmptyState>
       ) : null}

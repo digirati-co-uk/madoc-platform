@@ -5,6 +5,7 @@ import { castBool } from '../../utility/cast-bool';
 import { optionalUserWithScope } from '../../utility/user-with-scope';
 import { migrateModel } from '../migration/migrate-model';
 import { stringify } from 'query-string';
+import { CAPTURE_MODEL_LIST_PAGE_SIZE } from '../types';
 
 export const captureModelListApi: RouteMiddleware = async context => {
   const { siteId, id } = optionalUserWithScope(context, ['models.view_published']);
@@ -40,13 +41,13 @@ export const captureModelListApi: RouteMiddleware = async context => {
   const includeDerivatives = castBool(query.all_derivatives);
   const page = query.page ? Number(query.page) : 1;
 
-  const showAll = context.query._all && isAdmin;
+  const showAll = castBool(context.query._all) && !!isAdmin;
 
   context.response.body = await context.captureModels.listCaptureModels(
     {
       all: showAll,
       page,
-      perPage: 20,
+      perPage: CAPTURE_MODEL_LIST_PAGE_SIZE,
       allDerivatives: includeDerivatives,
       derivedFrom,
       target: targetId,

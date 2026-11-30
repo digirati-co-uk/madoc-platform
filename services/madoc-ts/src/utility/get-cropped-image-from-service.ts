@@ -6,28 +6,29 @@ import {
 } from '@atlas-viewer/iiif-image-api';
 import { ImageService } from '@iiif/presentation-3';
 
+export function getCroppedImageUrl(
+  imageService: ImageService,
+  options: { region?: RegionParameter; width?: number } = {}
+) {
+  const id = imageService.id || imageService['@id'];
+  if (!id) {
+    return null;
+  }
+
+  const request = createImageServiceRequest({ ...imageService, id } as ImageService);
+  return imageServiceRequestToString({
+    ...request,
+    type: 'image',
+    region: options.region || { full: true },
+    size: { width: options.width || 256, max: false, confined: false, upscaled: false },
+  } as ImageServiceImageRequest);
+}
+
 export async function getCroppedImageFromService(
   imageService: ImageService,
   options: { validate?: boolean; region?: RegionParameter; width?: number; height?: number } = {}
 ) {
-  const sizeWidth = options.width || 256;
-  imageService.id = (imageService.id || imageService['@id']) as string;
-
-  if (!imageService.id) {
-    return null;
-  }
-
-  const request = createImageServiceRequest(imageService);
-
-  const url = imageServiceRequestToString({
-    ...request,
-    type: 'image',
-    region: options.region || { full: true },
-    size: sizeWidth
-      ? { width: Number(sizeWidth), max: false, confined: false, upscaled: false }
-      : { max: true, confined: false, upscaled: false },
-  } as ImageServiceImageRequest);
-
+  const url = getCroppedImageUrl(imageService, options);
   if (options.validate === false) {
     return url;
   }

@@ -1,0 +1,194 @@
+{
+  "export-metadata.json": {
+    "format": "madoc-standard-export",
+    "version": 1,
+    "run_id": "run-4",
+    "project_id": 4,
+    "project_slug": "drawing-example",
+    "scope": {
+      "type": "project",
+      "id": 4
+    },
+    "publication": "published",
+    "started_at": "2026-11-30T11:00:00Z",
+    "finished_at": "2026-11-30T11:01:00Z",
+    "status": "complete",
+    "include_contributions": true,
+    "counts": {
+      "expected": 11,
+      "succeeded": 9,
+      "empty": 2,
+      "failed": 0
+    }
+  },
+  "project-metadata.json": {
+    "id": 4,
+    "slug": "drawing-example",
+    "label": {
+      "en": [
+        "Drawing example"
+      ],
+      "cy": [
+        "Enghraifft lluniadu"
+      ]
+    },
+    "summary": {
+      "en": [
+        "One volume"
+      ],
+      "cy": [
+        "Un gyfrol"
+      ]
+    },
+    "capture_model_id": "template-4"
+  },
+  "manifests/25/api.json": {
+    "id": 25,
+    "source": "https://example.org/iiif/manifest/25",
+    "source_id": "https://example.org/iiif/manifest/25",
+    "label": {
+      "en": [
+        "Volume"
+      ],
+      "cy": [
+        "Cyfrol"
+      ]
+    },
+    "canvas_order": [
+      42,
+      40
+    ]
+  },
+  "manifests/25/api/42.json": {
+    "id": 42,
+    "source_id": "https://example.org/iiif/canvas/42",
+    "label": {
+      "none": [
+        "1"
+      ]
+    },
+    "width": 1000,
+    "height": 2000,
+    "thumbnail": [
+      {
+        "id": "https://example.org/iiif/image/42/full/100,/0/default.jpg",
+        "type": "Image"
+      }
+    ],
+    "items": [
+      {
+        "id": "https://example.org/iiif/canvas/42/painting",
+        "type": "AnnotationPage",
+        "items": [
+          {
+            "id": "https://example.org/iiif/canvas/42/painting/1",
+            "type": "Annotation",
+            "body": {
+              "id": "https://example.org/image/42.jpg",
+              "type": "Image",
+              "service": [
+                {
+                  "@id": "https://example.org/iiif/image/42",
+                  "@type": "ImageService2"
+                }
+              ]
+            },
+            "motivation": "painting",
+            "target": "https://example.org/iiif/canvas/42"
+          }
+        ]
+      }
+    ]
+  },
+  "manifests/25/api/40.json": {
+    "id": 40,
+    "source_id": "https://example.org/iiif/canvas/40",
+    "label": {
+      "none": [
+        "2"
+      ]
+    },
+    "width": 1000,
+    "height": 2000
+  },
+  "manifests/25/models/4/json/42.json": {
+    "id": "model-42",
+    "derivedFrom": "template-4",
+    "projectId": 4,
+    "captions": {
+      "value": "A bridge",
+      "selector": {
+        "x": 25,
+        "y": 100,
+        "width": 40,
+        "height": 50
+      }
+    }
+  },
+  "manifests/25/models/4/capture-model/42.json": {
+    "id": "model-42",
+    "derivedFrom": "template-4",
+    "projectId": 4,
+    "document": {
+      "id": "document-42",
+      "type": "entity",
+      "properties": {
+        "captions": [
+          {
+            "id": "caption-42",
+            "type": "text-field",
+            "value": "A bridge",
+            "revision": "revision-42",
+            "selector": {
+              "id": "box-42",
+              "type": "box-selector",
+              "state": {
+                "x": 25,
+                "y": 100,
+                "width": 40,
+                "height": 50
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "manifests/25/annotations/4/w3c-annotation/42.json": {
+    "@context": [
+      "http://www.w3.org/ns/anno.jsonld",
+      {
+        "madoc": "https://madoc.io/ns/"
+      }
+    ],
+    "id": "https://example.org/annotations/42",
+    "type": "AnnotationPage",
+    "items": [
+      {
+        "id": "https://example.org/annotations/caption-42",
+        "type": "Annotation",
+        "motivation": "describing",
+        "body": {
+          "type": "TextualBody",
+          "value": "A bridge",
+          "format": "text/plain"
+        },
+        "target": "https://example.org/iiif/canvas/42#xywh=25,100,40,50",
+        "madoc:id": 42,
+        "madoc:selectorId": "box-42"
+      }
+    ]
+  },
+  "manifests/25/annotations/4/w3c-annotation/40.json": {
+    "@context": [
+      "http://www.w3.org/ns/anno.jsonld",
+      {
+        "madoc": "https://madoc.io/ns/"
+      }
+    ],
+    "id": "https://example.org/annotations/40",
+    "type": "AnnotationPage",
+    "items": []
+  },
+  "project-data/contributions.csv": "original_manifest_id,original_canvas_id,madoc_canvas_id,madoc_contribution_id,contribution_data,capture_model_number,status,doc_id,field_key,revises\nhttps://example.org/iiif/manifest/25,https://example.org/iiif/canvas/42,42,caption-42,A bridge,model-42,approved,document-42,captions,caption-older\n"
+}

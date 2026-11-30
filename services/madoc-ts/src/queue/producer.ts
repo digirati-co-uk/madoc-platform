@@ -194,9 +194,15 @@ worker.on('failed', async (job: Job) => {
     try {
       const taskApi = contextualApi || api;
       const state =
-        job.data.type === allIIIFBackfill.type
+        (job.data.type === allIIIFBackfill.type
           ? (await taskApi.getTask<allIIIFBackfill.IIIFBackfillTask>(job.data.taskId)).state
-          : {};
+          : job.data.type === exportResource.type
+            ? (await taskApi.getTask<exportResource.ExportResourceTask>(job.data.taskId)).state
+            : {}) || {};
+      if ('exportRun' in state && state.exportRun) {
+        if (state.exportRun.artifactReady) return;
+        state.exportRun = { ...state.exportRun, phase: 'failed', artifactReady: false };
+      }
       await taskApi.updateTask(job.data.taskId, {
         status: -1,
         status_text: 'Failed',
