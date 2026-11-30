@@ -1,0 +1,51 @@
+# Standard project export v1
+
+Madoc's Standard export is a ZIP for offline ingestion into Data Foundry. The
+archive has one top-level folder named for the project slug. Paths below are
+relative to that folder. JSON and CSV are UTF-8. Identifiers in paths are Madoc
+IDs. IIIF source identifiers in the payload point to the original resources.
+
+| Path | Contents |
+| --- | --- |
+| `export-metadata.json` | Version, run scope, publication filter and coverage. |
+| `project-metadata.json` | Project `id`, `slug`, `capture_model_id`, and available language maps in `label` and `summary`. |
+| `manifests/<mid>/api.json` | Madoc manifest ID and original URI, available language maps, bibliographic metadata, rights and attribution. `canvas_order` lists the selected canvas IDs in manifest order. |
+| `manifests/<mid>/api/<cid>.json` | Madoc Canvas API object, with `source_id`, label, pixel width and height, and the available thumbnails, paintings and image services. Every selected canvas is included, even when it has no published model. |
+| `manifests/<mid>/models/<pid>/json/<cid>.json` | Simplified published capture-model data when a model is present. Consumers should allow optional values and repeated entries. |
+| `manifests/<mid>/models/<pid>/capture-model/<cid>.json` | Full published capture-model data when present. Use this representation for field and entity IDs, revision structure, and original selector precision. |
+| `manifests/<mid>/annotations/<pid>/w3c-annotation/<cid>.json` | A resolved W3C AnnotationPage with inline `items`. A canvas with no annotations has an empty items array. |
+| `project-data/contributions.csv` | Optional approved field-revision provenance, with contribution IDs, model/document IDs, field keys and `revises`. Contributor identity is omitted from Standard export. |
+| `errors.jsonl`, `README-errors.txt` | Machine-readable per-item errors and a human summary for a partial archive. |
+
+Madoc uses `api.json` for manifest metadata. For earlier bundles, Foundry can
+read `manifest.json`, manifest URI in `source`, and the legacy annotation
+directory `annotations/unknown/w3c-annotation`. Use `source_id` when it is
+present. Consume language maps directly whenever a downstream field needs
+multiple languages. Source image and authority links can be used by viewers
+after ingestion. Deriving records from the ZIP requires no source requests.
+
+The descriptor has these fields:
+
+| Field | Value |
+| --- | --- |
+| `format`, `version` | `madoc-standard-export`, integer `1`. |
+| `run_id`, `retry_of` | Opaque export run identifier and optional predecessor. |
+| `project_id`, `project_slug` | Madoc project identity. |
+| `scope` | Object with `type` and `id`. A single manifest selection uses type `manifest`. An explicit set can include `manifest_ids` alongside the project type and ID. |
+| `publication` | `published`. |
+| `started_at`, `finished_at` | ISO 8601 timestamps that describe the observation window. |
+| `status` | `complete` or `partial`. |
+| `include_contributions` | Whether the revision CSV was requested. |
+| `counts` | Numbers of `expected`, `succeeded`, `empty` and `failed` work items. An empty item was processed successfully and produced no data. |
+
+Each line in `errors.jsonl` has `subject` (object with Madoc resource `type`
+and `id`), optional `parent_id`, `format`, `stage`, `code`, `attempts`,
+and a safe `message`. An archive with a partial descriptor can be downloaded
+for inspection and recovery. Foundry requires complete coverage before
+publishing derived tables. A repaired archive identifies its predecessor
+when a retry reuses staged output.
+
+The [contract fixture](../services/madoc-ts/__tests__/extensions/project-export/fixtures/standard-export-v1.json)
+maps relative ZIP paths to file contents. It includes bilingual metadata, two
+canvases in nonnumeric order, one empty canvas, a regional annotation, and
+a provenance row. Its image and annotation URLs are illustrative.
