@@ -9,7 +9,7 @@ export const ExportSite: React.FC = () => {
   const api = useApi();
   const downloadLink = useRef<string>('');
 
-  const [downloadSite, { isLoading: isDownloading, isSuccess }] = useMutation(async () => {
+  const [downloadSite, { isLoading: isDownloading, isSuccess, isError, error }] = useMutation(async () => {
     const exportedJson = await api.request(`/api/madoc/site/1/export`, {
       method: 'POST',
     });
@@ -32,14 +32,29 @@ export const ExportSite: React.FC = () => {
         title="Export site contents"
       />
       <WidePage>
-        <p>Download all of the site contributions.</p>
+        <p>Download all of the site contributions as a single JSON file. Large sites can take a while to prepare.</p>
         {isSuccess ? null : (
-          <Button onClick={() => downloadSite()}>{isDownloading ? 'Please wait...' : 'Download'}</Button>
+          <Button type="button" disabled={isDownloading} onClick={() => downloadSite()}>
+            {isDownloading ? 'Preparing export…' : isError ? 'Try again' : 'Prepare export'}
+          </Button>
         )}
+        {isDownloading ? (
+          <p role="status" className="text-[#555]">
+            Preparing the export. Keep this page open.
+          </p>
+        ) : null}
+        {isError ? (
+          <p role="alert" className="text-red-800">
+            {error instanceof Error && error.message ? error.message : 'The export could not be prepared.'}
+          </p>
+        ) : null}
         {isSuccess ? (
-          <a download="export.json" href={downloadLink.current}>
-            Click to start download
-          </a>
+          <p role="status">
+            The export is ready.{' '}
+            <a download="export.json" href={downloadLink.current}>
+              Download export.json
+            </a>
+          </p>
         ) : null}
       </WidePage>
     </>

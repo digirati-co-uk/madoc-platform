@@ -9,15 +9,27 @@ import { ManifestProjects } from './manifest-projects';
 export function ManifestStandardExport() {
   const params = useParams<{ id: string }>();
   const manifestId = Number(params.id);
-  const { data, isLoading } = useData(ManifestProjects);
+  const { data, isLoading, isError } = useData(ManifestProjects);
   const [chosenId, setChosenId] = useState<number | undefined>();
 
   const projects = data?.projects || [];
   // A single project needs no choice.
   const projectId = chosenId ?? (projects.length === 1 ? projects[0].id : undefined);
 
+  if (isError) {
+    return (
+      <p className="text-red-800" role="alert">
+        Could not load the projects for this manifest, so Standard export is unavailable. Reload to try again.
+      </p>
+    );
+  }
+
   if (isLoading || !data) {
-    return null;
+    return (
+      <p className="text-[#555]" role="status">
+        Checking which projects include this manifest…
+      </p>
+    );
   }
 
   if (!projects.length) {
@@ -34,7 +46,7 @@ export function ManifestStandardExport() {
         <label className="mb-3 flex flex-wrap items-center gap-2">
           <span className="font-medium">Export from project</span>
           <select
-            className="rounded-[3px] border border-[#cdcdcd] px-2 py-1"
+            className="max-w-full rounded-[3px] border border-[#8a8a8a] px-2 py-1"
             value={projectId ?? ''}
             onChange={e => setChosenId(e.currentTarget.value ? Number(e.currentTarget.value) : undefined)}
           >
@@ -45,6 +57,11 @@ export function ManifestStandardExport() {
               </option>
             ))}
           </select>
+          {projectId ? null : (
+            <span className="basis-full text-[0.9em] text-[#595959]">
+              This manifest is in {projects.length} projects. Choose the one the export should run through.
+            </span>
+          )}
         </label>
       ) : null}
       {projectId ? (

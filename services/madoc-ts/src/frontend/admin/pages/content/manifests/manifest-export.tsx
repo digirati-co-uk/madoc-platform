@@ -33,10 +33,11 @@ export function ManifestExport() {
     allProjects: allProjectsData?.projects.map(p => p.id),
     config,
   });
-  const [{ data: manifestData }, selectedManifest, expectedManifestFiles] = useExportResourcePreview(selectedType, {
-    subject: { id: Number(params.id), type: 'manifest' },
-    config,
-  });
+  const [{ data: manifestData, isLoading: manifestLoading }, selectedManifest, expectedManifestFiles] =
+    useExportResourcePreview(selectedType, {
+      subject: { id: Number(params.id), type: 'manifest' },
+      config,
+    });
   const selected = selectedManifest || selectedCanvas;
   const editorConfig = useMemo<ExportConfig['configuration'] | undefined>(() => {
     if (selected?.hookConfig) {
@@ -61,7 +62,11 @@ export function ManifestExport() {
     <div>
       <h2>Export from a project</h2>
       <ManifestStandardExport />
-      <h2>Manifest export</h2>
+      <h2>Manifest and canvas formats</h2>
+      <p className="text-[#555]">
+        Pick a format to preview the files it produces and download them one at a time. Use Standard export above for a
+        complete archive.
+      </p>
       <RichSelectionGrid
         selected={[selectedType]}
         onSelect={id => {
@@ -96,6 +101,13 @@ export function ManifestExport() {
         >
           <EditorSlots.TopLevelEditor />
         </EditShorthandCaptureModel>
+      ) : null}
+
+      {!selectedType ? <p className="text-[#555]">Choose a format to preview its files.</p> : null}
+      {selectedManifest && manifestLoading ? (
+        <p role="status" className="text-[#555]">
+          Preparing preview…
+        </p>
       ) : null}
 
       {expectedManifestFiles && expectedManifestFiles.length ? (
@@ -133,14 +145,8 @@ export function ManifestExport() {
                     api,
                     config,
                   })
-                  .catch(err => {
-                    console.log(err);
-                    return [];
-                  })
-                  .then(r => {
-                    console.log('all', r);
-                    return r?.find(item => item.path === file.path)?.content;
-                  })
+                  .catch(() => [])
+                  .then(r => r?.find(item => item.path === file.path)?.content)
               }
             />
           ))}

@@ -57,6 +57,50 @@ export function getExportProjectId(task: Pick<ExportResourceTask, 'subject' | 'p
   return context && context.type === 'project' ? context.id : undefined;
 }
 
+/** Plain-language explanation of where a run is, shown beside the phase badge. */
+export function describeExportRun(run: ExportRunView): string {
+  switch (run.phase) {
+    case 'queued':
+      return 'Waiting for a worker to pick this up. Only one export runs at a time for each site.';
+    case 'exporting':
+      return run.total > 0
+        ? `Exporting resources: ${run.completed} of ${run.total} processed.`
+        : 'Working out which resources to export.';
+    case 'packaging':
+      return 'All resources are processed. Building the download archive.';
+    case 'ready':
+      return 'The archive is ready to download.';
+    case 'partial':
+      return run.failed > 0
+        ? `${run.failed} ${run.failed === 1 ? 'item' : 'items'} could not be exported. The archive holds everything else, and the error report lists what is missing.`
+        : 'Some items could not be exported. The archive holds everything else.';
+    case 'failed':
+      return 'The export stopped before an archive was produced. You can retry it, and finished work is kept.';
+  }
+}
+
+/** Percentage (0-100, whole numbers) for a count out of a total. */
+export function percentOf(value: number, total: number): number {
+  return total > 0 ? Math.min(100, Math.max(0, (value / total) * 100)) : 0;
+}
+
+/** Reason recorded on a failed task, if the worker stored one. */
+export function getExportFailureReason(task: Pick<ExportResourceTask, 'state'>): string | undefined {
+  const state = task.state as { error?: unknown; errorMessage?: unknown } | undefined;
+  const reason = state?.errorMessage || state?.error;
+  return typeof reason === 'string' && reason.trim() ? reason.trim() : undefined;
+}
+
+/** Newest first. Tasks without a timestamp sort last. */
+export function sortExportTasks<T extends Pick<ExportResourceTask, 'created_at' | 'modified_at'>>(tasks: T[]): T[] {
+  const time = (task: T) => {
+    const value = task.created_at || task.modified_at;
+    const parsed = value ? new Date(value).getTime() : 0;
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+  return [...tasks].sort((a, b) => time(b) - time(a));
+}
+
 export const exportPhaseLabels: Record<ExportRunPhase, string> = {
   queued: 'Queued',
   exporting: 'Exporting',

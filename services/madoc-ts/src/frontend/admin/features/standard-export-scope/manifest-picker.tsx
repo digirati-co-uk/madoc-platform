@@ -5,8 +5,6 @@ import { useApi } from '../../../shared/hooks/use-api';
 import { SmallButton } from '../../../shared/navigation/Button';
 import { MAX_SCOPED_MANIFESTS, ScopeItem } from './scope';
 
-const PREVIEW_COUNT = 8;
-
 export interface ManifestPickerProps {
   /** Collection that holds the project's manifests; listings are limited to it. */
   parentCollectionId: number;
@@ -22,7 +20,7 @@ export function ManifestPicker({ parentCollectionId, selected, disabled, onChang
   const [searchInput, setSearchInput] = useState('');
   const [query, setQuery] = useState('');
 
-  const { resolvedData, status, isFetching } = usePaginatedQuery(
+  const { resolvedData, status, isFetching, refetch } = usePaginatedQuery(
     ['standard-export-manifests', { parentCollectionId, page, query }],
     () => api.getManifests(page, { parent: parentCollectionId, query: query || undefined })
   );
@@ -32,9 +30,23 @@ export function ManifestPicker({ parentCollectionId, selected, disabled, onChang
   const currentPage = resolvedData?.pagination.page || page;
   const selectedIds = new Set(selected.map(item => item.id));
   const atLimit = selected.length >= MAX_SCOPED_MANIFESTS;
+  const unselectedOnPage = manifests.filter(manifest => !selectedIds.has(manifest.id));
+  const room = MAX_SCOPED_MANIFESTS - selected.length;
 
   const toggle = (item: ScopeItem, checked: boolean) => {
     onChange(checked ? [...selected, item] : selected.filter(s => s.id !== item.id));
+  };
+
+  const selectPage = () => {
+    onChange([
+      ...selected,
+      ...unselectedOnPage.slice(0, Math.max(0, room)).map(manifest => ({ id: manifest.id, label: manifest.label })),
+    ]);
+  };
+
+  const search = (value: string) => {
+    setPage(1);
+    setQuery(value);
   };
 
   return (
@@ -44,15 +56,14 @@ export function ManifestPicker({ parentCollectionId, selected, disabled, onChang
         className="mb-2 flex flex-wrap items-center gap-2"
         onSubmit={e => {
           e.preventDefault();
-          setPage(1);
-          setQuery(searchInput.trim());
+          search(searchInput.trim());
         }}
       >
         <label className="flex items-center gap-2">
           <span>Search manifests</span>
           <input
             type="search"
-            className="rounded-[3px] border border-[#cdcdcd] px-2 py-1"
+            className="rounded-[3px] border border-[#8a8a8a] px-2 py-1"
             value={searchInput}
             disabled={disabled}
             onChange={e => setSearchInput(e.currentTarget.value)}
@@ -61,80 +72,121 @@ export function ManifestPicker({ parentCollectionId, selected, disabled, onChang
         <SmallButton type="submit" disabled={disabled}>
           Search
         </SmallButton>
+        {query ? (
+          <SmallButton
+            type="button"
+            disabled={disabled}
+            onClick={() => {
+              setSearchInput('');
+              search('');
+            }}
+          >
+            Clear search
+          </SmallButton>
+        ) : null}
       </form>
 
       <fieldset className="m-0 min-w-0 border-0 p-0" disabled={disabled} aria-busy={isFetching}>
-        <legend className="mb-1 font-medium">Manifests in this project</legend>
+        <legend className="mb-1 font-medium">
+          {query ? `Manifests matching “${query}”` : 'Manifests in this project'}
+        </legend>
         {status === 'error' ? (
-          <p role="alert">Could not load manifests.</p>
-        ) : manifests.length === 0 && status !== 'loading' ? (
-          <p className="text-[#666]">No manifests found.</p>
+          <div role="alert" className="flex flex-wrap items-center gap-2 text-red-800">
+            <span>Could not load manifests.</span>
+            <SmallButton type="button" onClick={() => refetch()}>
+              Try again
+            </SmallButton>
+          </div>
+        ) : status === 'loading' ? (
+          <p className="text-[#555]">Loading manifests…</p>
+        ) : manifests.length === 0 ? (
+          <p className="text-[#555]">{query ? 'No manifests match this search.' : 'This project has no manifests.'}</p>
         ) : (
-          <ul className="m-0 max-h-64 list-none overflow-y-auto p-0">
-            {manifests.map(manifest => {
-              const checked = selectedIds.has(manifest.id);
-              return (
-                <li key={manifest.id}>
-                  <label className="flex items-center gap-2 py-1">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      disabled={!checked && atLimit}
-                      onChange={e => toggle({ id: manifest.id, label: manifest.label }, e.currentTarget.checked)}
-                    />
-                    <span>
-                      <LocaleString>{manifest.label}</LocaleString>
-                      <span className="text-[0.85em] text-[#666]">
-                        {' '}
-                        (#{manifest.id}
-                        {typeof manifest.canvasCount === 'number' ? `, ${manifest.canvasCount} canvases` : ''})
+          <>
+            <div className="mb-1">
+              <SmallButton
+                type="button"
+                disabled={disabled || unselectedOnPage.length === 0 || room <= 0}
+                onClick={selectPage}
+              >
+                Select all on this page
+              </SmallButton>
+            </div>
+            <ul className="m-0 max-h-64 list-none overflow-y-auto p-0">
+              {manifests.map(manifest => {
+                const checked = selectedIds.has(manifest.id);
+                return (
+                  <li key={manifest.id}>
+                    <label className="flex items-start gap-2 py-1">
+                      <input
+                        type="checkbox"
+                        className="mt-1"
+                        checked={checked}
+                        disabled={!checked && atLimit}
+                        onChange={e => toggle({ id: manifest.id, label: manifest.label }, e.currentTarget.checked)}
+                      />
+                      <span className="min-w-0 break-words">
+                        <LocaleString>{manifest.label}</LocaleString>
+                        <span className="text-[0.85em] text-[#595959]">
+                          {' '}
+                          (#{manifest.id}
+                          {typeof manifest.canvasCount === 'number' ? `, ${manifest.canvasCount} canvases` : ''})
+                        </span>
                       </span>
-                    </span>
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
       </fieldset>
 
-      <div className="mt-2 flex items-center gap-2">
-        <SmallButton type="button" disabled={disabled || currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
-          Previous
-        </SmallButton>
-        <span aria-live="polite">
-          Page {currentPage} of {totalPages}
-        </span>
-        <SmallButton
-          type="button"
-          disabled={disabled || currentPage >= totalPages}
-          onClick={() => setPage(currentPage + 1)}
-        >
-          Next
-        </SmallButton>
-      </div>
+      {totalPages > 1 ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <SmallButton type="button" disabled={disabled || currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
+            Previous
+          </SmallButton>
+          <span aria-live="polite">
+            Page {currentPage} of {totalPages}
+          </span>
+          <SmallButton
+            type="button"
+            disabled={disabled || currentPage >= totalPages}
+            onClick={() => setPage(currentPage + 1)}
+          >
+            Next
+          </SmallButton>
+        </div>
+      ) : null}
 
-      <div className="mt-3" aria-live="polite">
-        <p className="m-0">
+      <div className="mt-3">
+        <p className="m-0" aria-live="polite">
           {selected.length} of {MAX_SCOPED_MANIFESTS} manifests selected
-          {atLimit ? ' (limit reached)' : ''}.
+          {atLimit ? ' (limit reached)' : ''}.{' '}
           {selected.length ? (
-            <>
-              {' '}
-              <SmallButton type="button" disabled={disabled} onClick={() => onChange([])}>
-                Clear selection
-              </SmallButton>
-            </>
+            <SmallButton type="button" disabled={disabled} onClick={() => onChange([])}>
+              Clear selection
+            </SmallButton>
           ) : null}
         </p>
         {selected.length ? (
-          <ul className="m-0 mt-1 list-none p-0 text-[0.9em] text-[#555]">
-            {selected.slice(0, PREVIEW_COUNT).map(item => (
-              <li key={item.id}>
-                <LocaleString>{item.label}</LocaleString> (#{item.id})
+          <ul className="m-0 mt-1 max-h-40 list-none overflow-y-auto p-0 text-[0.9em] text-[#444]">
+            {selected.map(item => (
+              <li key={item.id} className="flex items-center justify-between gap-2 py-0.5">
+                <span className="min-w-0 break-words">
+                  <LocaleString>{item.label}</LocaleString> (#{item.id})
+                </span>
+                <button
+                  type="button"
+                  className="shrink-0 cursor-pointer border-0 bg-transparent p-0 text-[0.9em] text-[#1a4dbf] underline disabled:cursor-not-allowed disabled:opacity-60"
+                  disabled={disabled}
+                  onClick={() => toggle(item, false)}
+                >
+                  Remove<span className="sr-only"> manifest {item.id}</span>
+                </button>
               </li>
             ))}
-            {selected.length > PREVIEW_COUNT ? <li>and {selected.length - PREVIEW_COUNT} more</li> : null}
           </ul>
         ) : null}
       </div>

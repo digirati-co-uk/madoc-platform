@@ -1,6 +1,7 @@
 import React from 'react';
 import { useQuery } from 'react-query';
 import { useApi } from '../../../shared/hooks/use-api';
+import { SmallButton } from '../../../shared/navigation/Button';
 import { CollectionPicker } from './collection-picker';
 import { ManifestPicker } from './manifest-picker';
 import { ExportScope, WHOLE_PROJECT } from './scope';
@@ -22,11 +23,13 @@ const OPTIONS: Array<{ type: ExportScope['type']; label: string }> = [
 export function ExportScopeField({ projectId, scope, disabled, onChange }: ExportScopeFieldProps) {
   const api = useApi();
   // Only needed once a narrower scope is chosen; the project record gives us the collection to list from.
-  const { data: project, status } = useQuery(
-    ['standard-export-project', { projectId }],
-    () => api.getProject(projectId),
-    { enabled: scope.type !== 'project' }
-  );
+  const {
+    data: project,
+    status,
+    refetch,
+  } = useQuery(['standard-export-project', { projectId }], () => api.getProject(projectId), {
+    enabled: scope.type !== 'project',
+  });
 
   const choose = (type: ExportScope['type']) => {
     if (type === scope.type) return;
@@ -52,8 +55,20 @@ export function ExportScopeField({ projectId, scope, disabled, onChange }: Expor
         ))}
       </div>
 
-      {scope.type !== 'project' && status === 'loading' ? <p>Loading project content…</p> : null}
-      {scope.type !== 'project' && status === 'error' ? <p role="alert">Could not load the project content.</p> : null}
+      {scope.type === 'project' ? (
+        <p className="mb-0 mt-1 text-[0.9em] text-[#595959]">Exports every collection and manifest in this project.</p>
+      ) : null}
+      {scope.type !== 'project' && status === 'loading' ? (
+        <p className="text-[#555]">Loading project content…</p>
+      ) : null}
+      {scope.type !== 'project' && status === 'error' ? (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-red-800">
+          <span>Could not load the project content.</span>
+          <SmallButton type="button" onClick={() => refetch()}>
+            Try again
+          </SmallButton>
+        </div>
+      ) : null}
 
       {project && scope.type === 'collection' ? (
         <CollectionPicker
