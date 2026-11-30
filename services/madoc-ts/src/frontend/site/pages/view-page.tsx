@@ -1,18 +1,32 @@
 import React, { useEffect, useState } from 'react';
+import { Helmet } from 'react-helmet';
 import { Link, useLocation } from 'react-router-dom';
 import { DisplayBreadcrumbs } from '../blocks/Breadcrumbs';
-import { LocaleString } from '../../shared/components/LocaleString';
+import { PageTitle } from '../blocks/PageTitle';
+import { LocaleString, useLocaleString } from '../../shared/components/LocaleString';
+import { useSite } from '../../shared/hooks/use-site';
 import { Slot } from '../../shared/page-blocks/slot';
-import { SlotProvider } from '../../shared/page-blocks/slot-context';
+import { SlotProvider, useSlots } from '../../shared/page-blocks/slot-context';
 import { PageEditorBar } from '../features/viewPage/PageEditorBar';
 import { useSiteConfiguration } from '../features/SiteConfigurationContext';
 import { usePage } from './loaders/page-loader';
 import { PageNotFound } from './page-not-found';
 
-export const ViewPage: React.FC = () => {
+function PageHeaderSlot({ name, children }: { name: string; children: React.ReactNode }) {
+  const { editable, slots } = useSlots();
+
+  if (!editable && !slots[name]) {
+    return <>{children}</>;
+  }
+
+  return <Slot name={name}>{children}</Slot>;
+}
+
+export function ViewPage() {
   const { data, refetch } = usePage();
   const { page, navigation, root } = data || {};
-  const title = page?.title;
+  const [pageTitle] = useLocaleString(page?.title);
+  const site = useSite();
   const { editMode } = useSiteConfiguration();
   const [isEditing, setIsEditing] = useState(false);
   const location = useLocation();
@@ -50,7 +64,16 @@ export const ViewPage: React.FC = () => {
     >
       <>
         {editMode ? <PageEditorBar isEditing={isEditing} onEdit={() => setIsEditing(e => !e)} /> : null}
-        <DisplayBreadcrumbs />
+        {pageTitle ? (
+          <Helmet>
+            <title>
+              {site.title} - {pageTitle}
+            </title>
+          </Helmet>
+        ) : null}
+        <PageHeaderSlot name="page-breadcrumbs">
+          <DisplayBreadcrumbs />
+        </PageHeaderSlot>
         <div
           style={
             page.layout === 'article'
@@ -64,9 +87,9 @@ export const ViewPage: React.FC = () => {
               : {}
           }
         >
-          <h1>
-            <LocaleString>{title}</LocaleString>
-          </h1>
+          <PageHeaderSlot name="page-title">
+            <PageTitle />
+          </PageHeaderSlot>
           <Slot name="header" />
           <div style={{ display: 'flex' }}>
             {root && navigation?.length && page.layout !== 'page-without-menu' ? (
@@ -122,4 +145,4 @@ export const ViewPage: React.FC = () => {
       </>
     </SlotProvider>
   );
-};
+}
