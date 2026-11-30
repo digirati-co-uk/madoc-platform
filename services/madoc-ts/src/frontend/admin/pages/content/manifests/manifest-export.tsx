@@ -14,6 +14,7 @@ import { useProjectExports } from '../../../../shared/hooks/use-project-exports'
 import { Pagination } from '../../../molecules/Pagination';
 import { ManifestCanvases } from './manifest-canvases';
 import { ManifestProjects } from './manifest-projects';
+import { ManifestStandardExport } from './manifest-standard-export';
 
 export function ManifestExport() {
   const api = useApi();
@@ -58,6 +59,8 @@ export function ManifestExport() {
 
   return (
     <div>
+      <h2>Export from a project</h2>
+      <ManifestStandardExport />
       <h2>Manifest export</h2>
       <RichSelectionGrid
         selected={[selectedType]}
