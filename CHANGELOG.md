@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sorted project contributor statistics by completed submissions, highest first, with a stable order for ties. ([MAD-1552](https://digirati.atlassian.net/browse/MAD-1552))
 - [NS-30](https://digirati.atlassian.net/browse/NS-30) Fix saving the default capture field type, including fields registered while the editor is open ([d262a9c0](https://github.com/digirati-co-uk/madoc-platform/commit/d262a9c0)).
 - Fixed the H1 editor’s horizontal alignment label and made background images visible without enabling full width. ([MAD-1600](https://digirati.atlassian.net/browse/MAD-1600))
+- Clarified the registration CAPTCHA prompt in English, Dutch and Welsh. ([MAD-1616](https://digirati.atlassian.net/browse/MAD-1616))
 - [NS-10](https://digirati.atlassian.net/browse/NS-10) Allow updating transcription instructions and descriptions ([512549af](https://github.com/digirati-co-uk/madoc-platform/commit/512549af)).
 - Kept the progress bar and action button aligned across project grid cards with different description lengths. ([MAD-1603](https://digirati.atlassian.net/browse/MAD-1603))
 - Fixed the capture model editor freezing or crashing when dropdown options contain repeated values, including repeated blank lines.
