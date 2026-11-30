@@ -39,6 +39,7 @@ function createOptions() {
     getProjectFieldsRaw,
     getManifestById,
     getCanvasById,
+    getManifestStructure: async (id: number) => ({ items: [{ id: 99 }, { id: id * 10 }] }),
   };
   return {
     api,
@@ -68,6 +69,7 @@ test('scopes at the API boundary and preserves every contribution/revision in co
     expect(row.original_manifest_id).toBe('https://example.test/manifest/2');
     expect(row.original_canvas_id).toBe('https://example.test/canvas/20');
     expect(row.madoc_canvas_id).toBe('20');
+    expect(row.canvas_index).toBe('1');
     expect(row.capture_model_number).toBe('model');
   }
   expect(api.getManifestById).toHaveBeenCalledTimes(1);

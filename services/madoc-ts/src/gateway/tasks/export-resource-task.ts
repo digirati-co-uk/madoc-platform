@@ -16,6 +16,7 @@ import { ApiClient, ApiClientWithoutExtensions } from '../api';
 import { getSiteApi } from '../helpers/get-site-api';
 import { BaseTask } from './base-task';
 import { publishCsvArchive } from '../../extensions/project-export/publish-csv-archive';
+import type { ProjectExportRunState } from '../../extensions/project-export/standard-plan';
 
 export const type = 'export-resource-task';
 
@@ -42,6 +43,8 @@ export interface ExportResourceTask extends BaseTask {
     expectedSubtasks?: number;
     failedResources?: string[];
     outputPaths?: string[];
+    exportRun?: ProjectExportRunState;
+    error?: string;
   };
 }
 
@@ -78,19 +81,23 @@ export function createTask(
         siteId: siteId,
       },
     ],
-    state: {},
-    events: [
-      // To set up the export.
-      'madoc-ts.created',
+    state: request.runId
+      ? { exportRun: { phase: 'queued', completed: 0, total: 0, failed: 0, artifactReady: false } }
+      : {},
+    events: request.runId
+      ? ['madoc-ts.created']
+      : [
+          // To set up the export.
+          'madoc-ts.created',
 
-      // For sub-tasks.
-      'madoc-ts.subtask_type_status.export-resource-task.3',
-      'madoc-ts.subtask_type_status.export-resource-task.-1',
+          // For sub-tasks.
+          'madoc-ts.subtask_type_status.export-resource-task.3',
+          'madoc-ts.subtask_type_status.export-resource-task.-1',
 
-      // When it's complete
-      'madoc-ts.status.3',
-      ...(hasManifestCsv(request.exportPlan) ? ['madoc-ts.status.-1'] : []),
-    ],
+          // When it's complete
+          'madoc-ts.status.3',
+          ...(hasManifestCsv(request.exportPlan) ? ['madoc-ts.status.-1'] : []),
+        ],
   };
 }
 
@@ -207,8 +214,19 @@ async function reconcileManifestCsvTask(taskId: string, api: ApiClient): Promise
 export const jobHandler = async (name: string, taskId: string, api: ApiClient) => {
   switch (name) {
     case 'created': {
-      await api.acceptTask<ExportResourceTask>(taskId);
       const task = await api.getTask<ExportResourceTask>(taskId, { detail: true });
+      if (task.parameters[0].runId) {
+        const { runProjectExport } = await import('../../extensions/project-export/project-export-runner');
+        try {
+          return await runProjectExport(task, api);
+        } catch (error) {
+          if (error && typeof error === 'object' && 'status' in error && error.status === 404) {
+            throw new Error('A project export resource disappeared before publication', { cause: error });
+          }
+          throw error;
+        }
+      }
+      await api.acceptTask<ExportResourceTask>(taskId);
       const [request, { siteId, userId }] = task.parameters;
       const subject = parseUrn<SupportedExportResource>(task.subject);
       const subjectParent = task.subject_parent ? parseUrn<SupportedExportResource>(task.subject_parent) : undefined;

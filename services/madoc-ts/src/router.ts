@@ -192,7 +192,12 @@ import { ping } from './routes/ping';
 import { assignRandomResource } from './routes/projects/assign-random-resource';
 import { assignReview } from './routes/projects/assign-review';
 import { createNewProject } from './routes/projects/create-new-project';
-import { createProjectExport } from './routes/projects/create-project-export';
+import {
+  createProjectExport,
+  downloadProjectExport,
+  downloadProjectExportErrors,
+  retryProjectExport,
+} from './routes/projects/create-project-export';
 import { createResourceClaim, prepareResourceClaim } from './routes/projects/create-resource-claim';
 import { deleteProjectCaptureModel } from './routes/projects/delete-project-capture-model';
 import { deleteProjectSummary } from './routes/projects/delete-project-summary';
@@ -720,7 +725,12 @@ export const router = new TypedRouter({
 
   // Stats.
   'get-analytics': [TypedRouter.GET, '/api/madoc/analytics', getAnalytics],
-  'record-page-view': [TypedRouter.POST, '/s/:slug/madoc/api/analytics/page-view', recordPageView, { schemaName: 'RecordPageViewRequest' }],
+  'record-page-view': [
+    TypedRouter.POST,
+    '/s/:slug/madoc/api/analytics/page-view',
+    recordPageView,
+    { schemaName: 'RecordPageViewRequest' },
+  ],
   'get-statistics': [TypedRouter.GET, '/api/madoc/iiif/statistics', statistics],
   'post-batch-index': [TypedRouter.POST, '/api/madoc/iiif/batch-index', batchIndex],
   'post-full-index': [TypedRouter.POST, '/api/madoc/iiif/reindex', fullReindex],
@@ -760,7 +770,24 @@ export const router = new TypedRouter({
     indexProjectSearchIndex,
   ],
   'get-project-by-task': [TypedRouter.GET, '/api/madoc/project-by-task/:id', getProjectFromTask],
-  'export-project': [TypedRouter.POST, '/api/madoc/projects/:id/export', createProjectExport],
+  'export-project': [
+    TypedRouter.POST,
+    '/api/madoc/projects/:id/export',
+    createProjectExport,
+    { schemaName: 'ProjectExportCreateRequest' },
+  ],
+  'retry-project-export': [TypedRouter.POST, '/api/madoc/projects/:id/export/:taskId/retry', retryProjectExport],
+  'download-project-export': [
+    TypedRouter.GET,
+    '/s/:slug/madoc/api/projects/:id/export/:taskId/download',
+    downloadProjectExport,
+  ],
+  'download-project-export-errors': [
+    TypedRouter.GET,
+    '/s/:slug/madoc/api/projects/:id/export/:taskId/errors',
+    downloadProjectExportErrors,
+  ],
+
   'get-project-structure': [TypedRouter.GET, '/api/madoc/projects/:id/structure', getProjectStructure],
   'get-project-metadata': [TypedRouter.GET, '/api/madoc/projects/:id/metadata', getProjectMetadata],
   'update-project-metadata': [TypedRouter.PUT, '/api/madoc/projects/:id/metadata', updateProjectMetadata],

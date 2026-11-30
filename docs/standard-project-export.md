@@ -14,13 +14,14 @@ IDs. IIIF source identifiers in the payload point to the original resources.
 | `manifests/<mid>/models/<pid>/json/<cid>.json` | Simplified published capture-model data when a model is present. Consumers should allow optional values and repeated entries. |
 | `manifests/<mid>/models/<pid>/capture-model/<cid>.json` | Full published capture-model data when present. Use this representation for field and entity IDs, revision structure, and original selector precision. |
 | `manifests/<mid>/annotations/<pid>/w3c-annotation/<cid>.json` | A resolved W3C AnnotationPage with inline `items`. A canvas with no annotations has an empty items array. |
-| `project-data/contributions.csv` | Optional approved field-revision provenance, with contribution IDs, model/document IDs, field keys and `revises`. Contributor identity is omitted from Standard export. |
+| `project-data/contributions.csv` | Optional approved field-revision provenance, with contribution IDs, model/document IDs, field keys and revision lineage. Rows can carry a field path and selector geometry. The Standard CSV omits contributor identity. |
 | `errors.jsonl`, `README-errors.txt` | Machine-readable per-item errors and a human summary for a partial archive. |
 
 Madoc uses `api.json` for manifest metadata. For earlier bundles, Foundry can
 read `manifest.json`, manifest URI in `source`, and the legacy annotation
 directory `annotations/unknown/w3c-annotation`. Use `source_id` when it is
-present. Consume language maps directly whenever a downstream field needs
+present. When a canvas has several published models, the model files contain
+a `models` array ordered by model ID. A single model keeps its object shape. Consume language maps directly whenever a downstream field needs
 multiple languages. Source image and authority links can be used by viewers
 after ingestion. Deriving records from the ZIP requires no source requests.
 

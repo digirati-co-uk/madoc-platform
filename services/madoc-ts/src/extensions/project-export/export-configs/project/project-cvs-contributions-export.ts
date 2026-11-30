@@ -1,7 +1,6 @@
 import { parseModelTarget } from '../../../../utility/parse-model-target';
 import { ExportFile } from '../../server-export';
 import { ExportConfig, ExportDataOptions, ExportFileDefinition } from '../../types';
-import { getValue } from '@iiif/helpers';
 import {
   isTabularCellFlagged,
   parseTabularCellFlags,
@@ -10,9 +9,10 @@ import {
   type TabularCellFlag,
 } from '../../../../frontend/shared/utility/tabular-cell-flags';
 import { compareFieldKeysByTabularOrder, getTabularFieldOrderMap } from './tabular-export-order';
+import { resolveSelector } from '../../../../frontend/shared/capture-models/helpers/resolve-selector';
+import { geometryColumns } from '../../utils/geometry-columns';
+import { readExportTargets } from '../../utils/read-export-targets';
 
-type CachedTarget = { label?: string; uri?: string };
-type CachedManifest = { label?: string; uri?: string };
 type TabularContributionNormalization = {
   tabular_flag_count: number | null;
   tabular_note_count: number | null;
@@ -197,82 +197,12 @@ function getContributorId(item: any): string | number | null {
   return null;
 }
 
-async function fetchTargets(api: any, manifestIds: number[], canvasIds: number[]) {
-  const cache: { manifests: Record<string, CachedManifest>; canvases: Record<string, CachedTarget> } = {
-    manifests: {},
-    canvases: {},
-  };
-  const uniqueManifestIds = Array.from(new Set(manifestIds.filter(id => id !== undefined)));
-  const uniqueCanvasIds = Array.from(new Set(canvasIds.filter(id => id !== undefined)));
-
-  const newManifestIds = uniqueManifestIds.filter(id => !cache.manifests[id.toString()]);
-  const newCanvasIds = uniqueCanvasIds.filter(id => !cache.canvases[id.toString()]);
-
-  if (newManifestIds.length) {
-    const results = await Promise.allSettled(
-      newManifestIds.map(async id => ({ id, response: await api.getManifestById(id) }))
-    );
-
-    for (const res of results) {
-      if (res.status === 'rejected') {
-        console.warn('CSV export: manifest lookup failed', { reason: String(res.reason) });
-        continue;
-      }
-
-      const { id, response } = res.value;
-      const manifest = response?.manifest;
-      if (!manifest) continue;
-
-      // getManifestById() returns the original URI at response.manifest.source
-      const uri =
-        typeof response?.manifest?.source === 'string' && response.manifest.source.trim()
-          ? response.manifest.source
-          : (extractOriginalUri(manifest) ?? extractOriginalUri(response));
-
-      cache.manifests[id.toString()] = {
-        label: getValue(manifest.label),
-        uri,
-      };
-    }
-  }
-
-  if (newCanvasIds.length) {
-    const results = await Promise.allSettled(
-      newCanvasIds.map(async id => ({ id, response: await api.getCanvasById(id) }))
-    );
-
-    for (const res of results) {
-      if (res.status === 'rejected') {
-        console.warn('CSV export: canvas lookup failed', { reason: String(res.reason) });
-        continue;
-      }
-
-      const { id, response } = res.value;
-      const canvas = response?.canvas;
-      if (!canvas) continue;
-
-      // getCanvasById() returns the original URI at response.canvas.source_id
-      const uri =
-        typeof response?.canvas?.source_id === 'string' && response.canvas.source_id.trim()
-          ? response.canvas.source_id
-          : extractOriginalUri(canvas) || extractOriginalUri(response);
-
-      cache.canvases[id.toString()] = {
-        label: getValue(canvas.label),
-        uri,
-      };
-    }
-  }
-
-  return { manifests: cache.manifests, canvases: cache.canvases };
-}
-
 export const projectCsvContributionsExport: ExportConfig = {
   type: 'project-csv-contributions-export',
   supportedTypes: ['project'],
   metadata: {
     label: { en: ['Contributions CSV Export'] },
-    description: { en: ['Exports one contribution per row, including original IIIF URIs'] },
+    description: { en: ['Exports one field revision per row, including original IIIF URIs and region geometry'] },
   },
   configuration: {
     defaultValues: {
@@ -384,7 +314,7 @@ export async function exportContributionsCsv(
     if (typeof t.canvas?.id === 'number') canvasIds.push(t.canvas.id);
   }
 
-  const { manifests, canvases } = await fetchTargets(options.api, manifestIds, canvasIds);
+  const { manifests, canvases } = await readExportTargets(options.api, manifestIds, canvasIds, true);
 
   const rows = orderedPublished.map(item => {
     const t = safeParseModelTarget((item as any).target);
@@ -393,12 +323,14 @@ export async function exportContributionsCsv(
     const manifestInternalId = t.manifest?.id;
     const canvasInternalId = t.canvas?.id;
 
-    const manifest = manifestInternalId !== undefined ? manifests[String(manifestInternalId)] : undefined;
-    const canvas = canvasInternalId !== undefined ? canvases[String(canvasInternalId)] : undefined;
+    const manifest = manifestInternalId !== undefined ? manifests.get(manifestInternalId) : undefined;
+    const canvas = canvasInternalId !== undefined ? canvases.get(canvasInternalId) : undefined;
 
     const manifestUri = manifest?.uri ?? extractOriginalUri((t as any).manifest) ?? null;
     const canvasUri =
       canvas?.uri ?? extractOriginalUri((t as any).canvas) ?? extractOriginalUri((item as any).target) ?? null;
+    const fieldSelector = item.selector && resolveSelector(item.selector, item.revision);
+    const documentSelector = item.document_selector && resolveSelector(item.document_selector, item.revision);
 
     const row: any = {
       original_manifest_id: manifestUri,
@@ -429,6 +361,9 @@ export async function exportContributionsCsv(
       doc_id: item.doc_id ?? null,
       field_key: item.key ?? null,
       revises: item.revises ?? null,
+      revision_id: item.revision ?? null,
+      canvas_index: canvasInternalId === undefined ? null : (manifest?.canvasIndexes?.get(canvasInternalId) ?? null),
+      ...geometryColumns(fieldSelector?.state ? fieldSelector : documentSelector || undefined),
     };
     return row;
   });

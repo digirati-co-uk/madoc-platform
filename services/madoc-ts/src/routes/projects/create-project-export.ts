@@ -1,47 +1,172 @@
+import { randomUUID } from 'crypto';
+import { createReadStream, promises as fs } from 'fs';
 import { getProject } from '../../database/queries/project-queries';
-import { ExportResourceRequest } from '../../extensions/project-export/types';
+import { exportArchive, exportErrorReport } from '../../extensions/project-export/export-artifact';
+import {
+  type ProjectExportCreateInput,
+  STANDARD_EXPORT_PRESET,
+  standardExportPlan,
+} from '../../extensions/project-export/standard-plan';
+import type { ExportPlan, ExportResourceRequest } from '../../extensions/project-export/types';
 import { api } from '../../gateway/api.server';
-import { RouteMiddleware } from '../../types/route-middleware';
 import * as exportResourceTask from '../../gateway/tasks/export-resource-task';
+import { ProjectExportRepository } from '../../repository/project-export-repository';
+import type { RouteMiddleware, ServerContext } from '../../types/route-middleware';
+import { NotFound } from '../../utility/errors/not-found';
+import { RequestError } from '../../utility/errors/request-error';
 import { parseProjectId } from '../../utility/parse-project-id';
 import { userWithScope } from '../../utility/user-with-scope';
 
-export interface ProjectExportRequest {
-  label: string;
-  summary?: string;
-  request: Omit<ExportResourceRequest, 'subject' | 'context'>;
+type ProjectExportParams = { id: string; taskId: string };
+
+async function getProjectExportContext(context: ServerContext<{ id: string }>) {
+  const auth = userWithScope(context, ['site.admin']);
+  const project = await context.connection.maybeOne(getProject(parseProjectId(context.params.id), auth.siteId));
+  if (!project) throw new NotFound();
+  const siteApi = api.asUser({ siteId: auth.siteId, userId: auth.id, userName: auth.name }, {}, true);
+  context.disposableApis.push(siteApi);
+  return { auth, project, siteApi, repository: new ProjectExportRepository(context.connection) };
 }
-export const createProjectExport: RouteMiddleware<{ id: string }, ProjectExportRequest> = async context => {
-  const { siteId, id: userId, name } = userWithScope(context, ['site.admin']);
-  const siteApi = api.asUser({ siteId, userId, userName: name });
-  const parsedId = parseProjectId(context.params.id);
-  const project = await context.connection.one(getProject(parsedId, siteId));
-  const projectId = project ? project.id : null;
 
-  if (projectId) {
-    const task = await siteApi.newTask(
-      exportResourceTask.createTask(
-        {
-          ...context.request.body.request,
-          subject: {
-            type: 'project',
-            id: projectId,
-          },
-          context: {
-            type: 'project',
-            id: projectId,
-          },
-        },
-        userId,
-        siteId,
-        {}
+function validId(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= 2147483647;
+}
+
+function validatePlan(value: unknown): ExportPlan {
+  if (!value || typeof value !== 'object') throw new RequestError('Select at least one export format');
+  const plan: ExportPlan = { project: [], manifest: [], canvas: [] };
+  for (const level of ['project', 'manifest', 'canvas'] as const) {
+    const group = (value as Partial<ExportPlan>)[level];
+    if (group === undefined) continue;
+    if (
+      !Array.isArray(group) ||
+      group.length > 40 ||
+      !group.every(
+        entry => Array.isArray(entry) && typeof entry[0] === 'string' && entry[1] && typeof entry[1] === 'object'
       )
-    );
+    )
+      throw new RequestError('Invalid export plan');
+    plan[level] = group;
+  }
+  if (!plan.project.length && !plan.manifest.length && !plan.canvas.length) {
+    throw new RequestError('Select at least one export format');
+  }
+  return plan;
+}
 
-    context.response.body = { task };
-    context.response.status = 201;
+async function scheduleProjectExport(
+  context: ServerContext<{ id: string }>,
+  services: Awaited<ReturnType<typeof getProjectExportContext>>,
+  request: Omit<ExportResourceRequest, 'runId' | 'output' | 'subject' | 'context'>,
+  title: string,
+  summary?: string,
+  retryOf?: string
+) {
+  const { auth, project, siteApi, repository } = services;
+  const runId = randomUUID();
+  const subject = { type: 'project' as const, id: project.id };
+  const projectSlug = request.projectSlug ?? project.slug ?? `project-${project.id}`;
+  const slug = projectSlug.replace(/[^\w.-]+/gu, '-') || `project-${project.id}`;
+  const output: ExportResourceRequest['output'] = {
+    type: 'zip',
+    path: `projects/${project.id}`,
+    fileName: `${slug}-${runId.slice(0, 8)}.zip`,
+    options: { tempDir: `project-runs/${runId}` },
+  };
+  const fullRequest = { ...request, subject, context: subject, output, runId, projectSlug };
+  await repository.register(runId, auth.siteId, project.id, auth.id, fullRequest, retryOf);
+  const task = await siteApi.newTask(
+    exportResourceTask.createTask(fullRequest, auth.id, auth.siteId, { label: title, summary })
+  );
+  await repository.attach(runId, task.id);
+  context.response.body = { task };
+  context.response.status = 201;
+}
+
+export const createProjectExport: RouteMiddleware<{ id: string }, ProjectExportCreateInput> = async context => {
+  const services = await getProjectExportContext(context);
+  const body = context.requestBody;
+  if (!body || typeof body !== 'object') throw new RequestError('Missing export options');
+  const { label, summary, preset } = body;
+  if (
+    typeof label !== 'string' ||
+    !label.trim() ||
+    label.length > 250 ||
+    (summary !== undefined && (typeof summary !== 'string' || summary.length > 2000))
+  ) {
+    throw new RequestError('Invalid export name or summary');
+  }
+
+  if (preset !== undefined) {
+    if (preset !== STANDARD_EXPORT_PRESET) throw new RequestError('Unknown export preset');
+    const { includeContributions, manifestIds, collectionId } = body;
+    if (
+      (includeContributions !== undefined && typeof includeContributions !== 'boolean') ||
+      (manifestIds !== undefined &&
+        (!Array.isArray(manifestIds) ||
+          !manifestIds.length ||
+          manifestIds.length > 500 ||
+          !manifestIds.every(validId))) ||
+      (collectionId !== undefined && (!validId(collectionId) || manifestIds !== undefined))
+    ) {
+      throw new RequestError('Invalid standard export options');
+    }
+
+    const exportPlan = standardExportPlan(!!includeContributions);
+    await scheduleProjectExport(
+      context,
+      services,
+      {
+        standard: { includeContributions, manifestIds: manifestIds && [...new Set(manifestIds)], collectionId },
+        exportPlan,
+        subjectExports: exportPlan.project,
+      },
+      label,
+      summary
+    );
     return;
   }
 
-  context.response.status = 404;
+  const exportPlan = validatePlan(body.request?.exportPlan);
+  for (const level of ['project', 'manifest', 'canvas'] as const) {
+    for (const [type] of exportPlan[level]) {
+      const format = services.siteApi.projectExport.getDefinition(type, services.auth.siteId);
+      if (!format?.supportedTypes.includes(level)) throw new RequestError('Unknown export format');
+    }
+  }
+  await scheduleProjectExport(context, services, { exportPlan, subjectExports: exportPlan.project }, label, summary);
 };
+
+export const retryProjectExport: RouteMiddleware<ProjectExportParams> = async context => {
+  const services = await getProjectExportContext(context);
+  const run = await services.repository.getForTask(services.auth.siteId, services.project.id, context.params.taskId);
+  if (!run) throw new NotFound();
+  if (run.staging_released_at) throw new RequestError('The recovery window for this export has expired');
+  const task = await services.siteApi.getTask<exportResourceTask.ExportResourceTask>(context.params.taskId);
+  if (task.status !== -1 && task.state?.exportRun?.phase !== 'partial')
+    throw new RequestError('This export has no failed work to retry');
+  await scheduleProjectExport(context, services, run.request, task.name, task.description, run.id);
+};
+
+function projectExportFile(errors = false): RouteMiddleware<ProjectExportParams & { slug: string }> {
+  return async context => {
+    const { repository, auth, project } = await getProjectExportContext(context);
+    const run = await repository.getForTask(auth.siteId, project.id, context.params.taskId);
+    if (!run?.finished_at || run.request.output.type !== 'zip') throw new NotFound();
+    const filename = errors ? 'errors.jsonl' : run.request.output.fileName;
+    const path = errors ? exportErrorReport(run.id) : exportArchive(run.id);
+    const stats = await fs.stat(path).catch(error => {
+      if (error.code === 'ENOENT') throw new NotFound();
+      throw error;
+    });
+    if (!stats.isFile()) throw new NotFound();
+    context.attachment(filename);
+    context.type = errors ? 'application/x-ndjson' : 'application/zip';
+    context.set('Cache-Control', 'private, no-store');
+    context.body = createReadStream(path);
+    context.length = stats.size;
+  };
+}
+
+export const downloadProjectExport = projectExportFile();
+export const downloadProjectExportErrors = projectExportFile(true);

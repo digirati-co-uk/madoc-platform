@@ -196,7 +196,12 @@ worker.on('failed', async (job: Job) => {
       const state =
         job.data.type === allIIIFBackfill.type
           ? (await taskApi.getTask<allIIIFBackfill.IIIFBackfillTask>(job.data.taskId)).state
-          : {};
+          : job.data.type === exportResource.type
+            ? (await taskApi.getTask<exportResource.ExportResourceTask>(job.data.taskId)).state
+            : {};
+      if ('exportRun' in state && state.exportRun) {
+        state.exportRun = { ...state.exportRun, phase: 'failed', artifactReady: false };
+      }
       await taskApi.updateTask(job.data.taskId, {
         status: -1,
         status_text: 'Failed',

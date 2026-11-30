@@ -1,13 +1,12 @@
 import { getTabularAnnotationSelectors } from '../../utility/tabular-annotation-selectors';
 import { sql } from 'slonik';
+import { CAPTURE_MODEL_LIST_PAGE_SIZE } from '../../capture-model-server/types';
 import { getProject } from '../../database/queries/project-queries';
-import { PARAGRAPHS_PROFILE } from '../../extensions/capture-models/Paragraphs/Paragraphs.helpers';
-import { resolveSelector } from '../../frontend/shared/capture-models/helpers/resolve-selector';
+import { getEffectiveDocument } from '../../frontend/shared/capture-models/helpers/get-effective-document';
 import { serialiseCaptureModel } from '../../frontend/shared/capture-models/helpers/serialise-capture-model';
-import { traverseDocument } from '../../frontend/shared/capture-models/helpers/traverse-document';
-import { getEntityLabel } from '../../frontend/shared/capture-models/utility/get-entity-label';
 import { RouteMiddleware } from '../../types/route-middleware';
 import { castBool } from '../../utility/cast-bool';
+import { NotFound } from '../../utility/errors/not-found';
 import { RequestError } from '../../utility/errors/request-error';
 import {
   captureModelFieldToOpenAnnotation,
@@ -15,7 +14,9 @@ import {
 } from '../../utility/model-annotation-helpers';
 import { parseProjectId } from '../../utility/parse-project-id';
 import { gatewayHost } from '../../gateway/api.server';
-import { CaptureModel } from '../../frontend/shared/capture-models/types/capture-model';
+import type { CaptureModel } from '../../frontend/shared/capture-models/types/capture-model';
+import type { CaptureModelSnippet } from '../../types/schemas/capture-model-snippet';
+import { visitCaptureModelAnnotations } from '../../utility/visit-capture-model-annotations';
 
 export type SitePublishedModelsQuery = {
   format?:
@@ -29,6 +30,7 @@ export type SitePublishedModelsQuery = {
   project_id?: string | number;
   model_id?: string;
   selectors?: boolean;
+  include_unlocated?: boolean;
   derived_from?: string;
   version?: 'source' | '3.0' | '2.1';
   reviews?: boolean;
@@ -58,28 +60,44 @@ export const sitePublishedModels: RouteMiddleware<{ slug: string; id: string }> 
   // - JSON
   // - Open Annotation
 
-  const parsedId = context.query.project_id ? parseProjectId(context.query.project_id) : null;
-  const project = parsedId ? await context.connection.one(getProject(parsedId, site.id)) : null;
+  const projectId = context.query.project_id;
+  if (projectId !== undefined && typeof projectId !== 'string') throw new RequestError('Invalid project ID');
+  const parsedId = projectId ? parseProjectId(projectId) : null;
+  if (parsedId && !parsedId.projectId && !parsedId.projectSlug) throw new RequestError('Invalid project ID');
+  const project = parsedId ? await context.connection.maybeOne(getProject(parsedId, site.id)) : null;
+  if (parsedId && !project) throw new NotFound('Project not found');
   const derivedFrom = project ? project.capture_model_id : derived_from;
 
-  const models =
-    model_id && format !== 'w3c-annotation-pages'
-      ? [{ id: model_id, derivatives: 0, label: '' }]
-      : await siteApi.getAllCaptureModels({
-          target_id: `urn:madoc:canvas:${context.params.id}`,
-          target_type: 'Canvas',
-          derived_from: derivedFrom,
-          all_derivatives: true,
-        });
+  const modelTarget = `urn:madoc:canvas:${context.params.id}`;
+  const models: Pick<CaptureModelSnippet, 'id' | 'label'>[] = [];
+  if (model_id && format !== 'w3c-annotation-pages') {
+    models.push({ id: model_id, label: '' });
+  } else if (!project || derivedFrom) {
+    for (let page = 1; ; page++) {
+      const batch = await siteApi.getAllCaptureModels({
+        target_id: modelTarget,
+        target_type: 'Canvas',
+        derived_from: derivedFrom,
+        all_derivatives: true,
+        page,
+        _all: isAdmin || undefined,
+      });
+      models.push(...batch);
+      if (isAdmin || batch.length < CAPTURE_MODEL_LIST_PAGE_SIZE) break;
+    }
+  }
 
-  const resp = await context.connection.one(sql<{
+  const resp = await context.connection.maybeOne(sql<{
     id: number;
     source: string;
     width: number | null;
     height: number | null;
   }>`
-    select id, source, width, height from iiif_resource where id = ${Number(context.params.id)}
+    select ir.id, ir.source, ir.width, ir.height from iiif_resource ir
+    join iiif_derived_resource dr on dr.resource_id = ir.id
+    where ir.id = ${Number(context.params.id)} and dr.site_id = ${site.id} and dr.resource_type = 'canvas'
   `);
+  if (!resp) throw new NotFound('Canvas not found');
 
   const projectModels = await context.connection.any(sql<{
     id: number;
@@ -90,6 +108,15 @@ export const sitePublishedModels: RouteMiddleware<{ slug: string; id: string }> 
     select id, capture_model_id, template_name, template_config from iiif_project where site_id = ${site.id}
   `);
 
+  const annotationPageId = (modelId?: string) => {
+    const params = new URLSearchParams({ format: 'w3c-annotation' });
+    if (project) params.set('project_id', String(project.id));
+    if (modelId) params.set('model_id', modelId);
+    if (selectors) params.set('selectors', 'true');
+    if (castBool(context.query.include_unlocated)) params.set('include_unlocated', 'true');
+    if (isAdmin && castBool(context.query.reviews)) params.set('reviews', 'true');
+    return `${gatewayHost}${context.path}?${params}`;
+  };
   const annotationPages = [];
 
   if (
@@ -100,7 +127,7 @@ export const sitePublishedModels: RouteMiddleware<{ slug: string; id: string }> 
     annotationPages.push(
       ...models.map(model => {
         return {
-          id: `${gatewayHost}${context.path}?format=w3c-annotation&model_id=${model.id}`,
+          id: annotationPageId(model.id),
           label: model.label,
           type: 'AnnotationPage',
         };
@@ -115,13 +142,21 @@ export const sitePublishedModels: RouteMiddleware<{ slug: string; id: string }> 
     }
   }
 
-  const ms: Array<Promise<CaptureModel>> = [];
-
   const published = isAdmin ? !castBool(context.query.reviews) : true;
 
+  // Development API tracing must not override the publication filter.
+  const resolvedModels: CaptureModel[] = [];
   for (const model of models) {
-    // Development API tracing must not override the publication filter.
-    ms.push(siteApi.getCaptureModel(model.id, { published, debug: false }));
+    const resolved = await siteApi.getCaptureModel(model.id, { published, debug: false });
+    const targets = Array.isArray(resolved.target) ? resolved.target : [resolved.target];
+    if (
+      model_id &&
+      (!targets.some(target => target?.id === modelTarget) ||
+        (derivedFrom && resolved.derivedFrom !== derivedFrom))
+    ) {
+      throw new NotFound('Model not found');
+    }
+    resolvedModels.push(resolved);
   }
 
   const defaultOptions = {
@@ -143,8 +178,7 @@ export const sitePublishedModels: RouteMiddleware<{ slug: string; id: string }> 
     case 'capture-model':
     case 'capture-model-with-pages':
     default: {
-      const allModels: CaptureModel[] = await Promise.all(ms);
-      for (const model of allModels) {
+      for (const model of resolvedModels) {
         const found = projectModels.find(
           (m: { id: number; capture_model_id: string }) => m.capture_model_id === model.derivedFrom
         );
@@ -155,7 +189,7 @@ export const sitePublishedModels: RouteMiddleware<{ slug: string; id: string }> 
 
       // Just return the models as they are.
       context.response.body = {
-        models: await Promise.all(ms),
+        models: resolvedModels,
         pages: annotationPages.length ? annotationPages : undefined,
       };
       break;
@@ -163,94 +197,30 @@ export const sitePublishedModels: RouteMiddleware<{ slug: string; id: string }> 
     case 'capture-model-with-pages-resolved':
     case 'open-annotation':
     case 'w3c-annotation': {
-      // Return a W3C annotation list.
-      // Supported annotations:
-      // - Text + selector
-      // - Dataset = selector
-      const annotations: any[] = [];
-      const resolveModels = await Promise.all(ms);
-      for await (const singleModel of resolveModels) {
+      const render =
+        format === 'open-annotation' ? captureModelFieldToOpenAnnotation : captureModelFieldToW3CAnnotation;
+      const annotations: ReturnType<typeof render>[] = [];
+      for (const model of resolvedModels) {
         const tabularSelectors = getTabularAnnotationSelectors(
-          singleModel,
-          projectModels.find(projectModel => projectModel.capture_model_id === singleModel.derivedFrom),
+          model,
+          projectModels.find(projectModel => projectModel.capture_model_id === model.derivedFrom),
           resp
         );
-        traverseDocument(singleModel.document, {
-          beforeVisitEntity(entity, key, parent) {
-            if (entity.profile === PARAGRAPHS_PROFILE || (parent && parent.temp && parent.temp.PARAGRAPHS)) {
-              entity.temp = entity.temp ? entity.temp : {};
-              entity.temp.PARAGRAPHS = true;
-            }
-
-            if (parent && parent.temp && parent.temp.EXTRACTED) {
-              return;
-            }
-            // Check if there is a selector, if there is then mark it as EXTRACTED
-            // Extracted entities will become annotations
-            // If there is a labelledBy then use this for the annotation.
-            const selector = entity.selector ? resolveSelector(entity.selector, undefined, true) : null;
-            if (selector && selector.state) {
-              const labelValue = getEntityLabel(entity);
-              // Try to get the value of the labelledby
-              if (labelValue) {
-                if (entity.temp && entity.temp.PARAGRAPHS) {
-                  // We have a paragraphs item.
-                  annotations.push(
-                    format === 'open-annotation'
-                      ? captureModelFieldToOpenAnnotation(entity.id, labelValue, selector, defaultOptions)
-                      : captureModelFieldToW3CAnnotation(entity.id, labelValue, selector, defaultOptions)
-                  );
-                } else {
-                  annotations.push(
-                    format === 'open-annotation'
-                      ? captureModelFieldToOpenAnnotation(entity.id, labelValue, selector, defaultOptions)
-                      : captureModelFieldToW3CAnnotation(entity.id, labelValue, selector, defaultOptions)
-                  );
-                }
-                entity.temp = entity.temp ? entity.temp : {};
-                entity.temp.EXTRACTED = true;
-              }
-            }
-          },
-          visitProperty(property, list, parent) {
-            const revised: string[] = [];
-            for (const item of list) {
-              if (item.revises) {
-                revised.push(item.revises);
-              }
-            }
-
-            for (const item of list) {
-              if (revised.indexOf(item.id) !== -1) {
-                item.temp = item.temp ? item.temp : {};
-                item.temp.REVISED = true;
-              }
-            }
-          },
-          visitField(field, key, parent) {
-            if ((parent && parent.temp && parent.temp.EXTRACTED) || (field.temp && field.temp.REVISED)) {
-              return;
-            }
-            const selector =
-              tabularSelectors.get(field.id) ||
-              (field.selector ? resolveSelector(field.selector, undefined, true) : null);
-            const canAddAnnotation = selectors
-              ? !!(
-                  selector &&
-                  selector.state &&
-                  (typeof field.value === 'string' || typeof field.value.uri === 'string')
-                )
-              : true;
-            if (selector && canAddAnnotation && field.value) {
-              annotations.push(
-                format === 'open-annotation'
-                  ? captureModelFieldToOpenAnnotation(field.id, field.value, selector, defaultOptions)
-                  : captureModelFieldToW3CAnnotation(field.id, field.value, selector, defaultOptions)
-              );
-            }
-          },
-        });
+        visitCaptureModelAnnotations(
+          model.document,
+          { tabularSelectors, selectorsOnly: selectors, includeUnlocated: castBool(context.query.include_unlocated) },
+          (id, value, selector) => annotations.push(render(id, value, selector, defaultOptions))
+        );
       }
+
+      const label = resolvedModels.length === 1 ? resolvedModels[0].document.label : undefined;
+      const annotationPage = {
+        '@context': ['http://iiif.io/api/presentation/3/context.json', { madoc: 'urn:madoc:' }],
+        id: annotationPageId(model_id),
+        ...(label ? { label: { none: [label] } } : {}),
+        type: 'AnnotationPage',
+        items: annotations,
+      };
 
       if (format === 'open-annotation') {
         context.response.body = {
@@ -262,25 +232,15 @@ export const sitePublishedModels: RouteMiddleware<{ slug: string; id: string }> 
       } else {
         if (format === 'capture-model-with-pages-resolved') {
           context.response.body = {
-            models: await Promise.all(ms),
+            models: resolvedModels,
             pages: annotationPages.length ? annotationPages : undefined,
-            annotations: {
-              id: `${gatewayHost}${context.path}?format=w3c-annotation`,
-              label: resolveModels.length === 1 ? resolveModels[0].document.label : null,
-              type: 'AnnotationPage',
-              items: annotations,
-            },
+            annotations: annotationPage,
           };
           return;
         }
 
         // W3C annotation page.
-        context.response.body = {
-          id: `${gatewayHost}${context.path}?format=w3c-annotation`,
-          label: resolveModels.length === 1 ? resolveModels[0].document.label : null,
-          type: 'AnnotationPage',
-          items: annotations,
-        };
+        context.response.body = annotationPage;
       }
 
       return;
@@ -289,47 +249,14 @@ export const sitePublishedModels: RouteMiddleware<{ slug: string; id: string }> 
     case 'json': {
       // return JSON.
       context.response.body = {
-        models: await Promise.all(
-          ms.map(model =>
-            model.then(m => {
-              traverseDocument(m.document, {
-                visitProperty(property, list, parent) {
-                  const revised: string[] = [];
-                  for (const item of list) {
-                    if (item.revises) {
-                      revised.push(item.revises);
-                    }
-                  }
-
-                  parent.properties[property] = (parent.properties[property] as any[]).filter(item => {
-                    return revised.indexOf(item.id) === -1;
-                  });
-                },
-              });
-
-              const serialised = serialiseCaptureModel(m.document, {
-                addSelectors: true,
-                normalisedValueLists: true,
-              });
-
-              const found = projectModels.find(
-                (pm: { id: number; capture_model_id: string }) => pm.capture_model_id === m.derivedFrom
-              );
-              if (found) {
-                (serialised as any).projectId = found.id;
-              }
-
-              if (!serialised) {
-                return { id: m.id, derivedFrom: m.derivedFrom, projectId: found?.id };
-              }
-
-              serialised.id = m.id;
-              serialised.derivedFrom = m.derivedFrom;
-
-              return serialised;
-            })
-          )
-        ),
+        models: resolvedModels.map(model => {
+          const serialized = serialiseCaptureModel<Record<string, unknown>>(getEffectiveDocument(model.document), {
+            addSelectors: true,
+            normalisedValueLists: true,
+          });
+          const owner = projectModels.find(projectModel => projectModel.capture_model_id === model.derivedFrom);
+          return { ...serialized, id: model.id, derivedFrom: model.derivedFrom, projectId: owner?.id };
+        }),
       };
       return;
     }

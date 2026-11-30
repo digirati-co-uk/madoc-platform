@@ -4,6 +4,7 @@ import { RegistryExtension } from '../registry-extension';
 import { canvasAnnotationExport } from './export-configs/canvas/canvas-annotation-export';
 import { canvasApiExport } from './export-configs/canvas/canvas-api-export';
 import { canvasModelExport } from './export-configs/canvas/canvas-model-export';
+import { canvasOccurrenceCsvExport } from './export-configs/canvas/canvas-occurrence-csv-export';
 import { canvasPlaintextExport } from './export-configs/canvas/canvas-plaintext-export';
 import { manifestApiExport } from './export-configs/manifest/manifest-api-export';
 import { manifestCsvContributionsExport } from './export-configs/manifest/manifest-csv-contributions-export';
@@ -45,6 +46,7 @@ export class ProjectExportExtension extends RegistryExtension<ExportConfig> impl
 // Register built-ins once; each client replays the current registry.
 ProjectExportExtension.register(canvasApiExport);
 ProjectExportExtension.register(canvasModelExport);
+ProjectExportExtension.register(canvasOccurrenceCsvExport);
 ProjectExportExtension.register(canvasPlaintextExport);
 ProjectExportExtension.register(canvasAnnotationExport);
 ProjectExportExtension.register(manifestApiExport);
