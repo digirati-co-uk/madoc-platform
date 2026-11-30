@@ -66,11 +66,14 @@ async function scheduleProjectExport(
   const runId = randomUUID();
   const subject = { type: 'project' as const, id: project.id };
   const projectSlug = request.projectSlug ?? project.slug ?? `project-${project.id}`;
-  const slug = projectSlug.replace(/[^\w.-]+/gu, '-') || `project-${project.id}`;
+  const slug =
+    projectSlug.replace(/[^\w-]+/gu, '-').replace(/^-+/, '').slice(0, 60).replace(/-+$/, '') ||
+    `project-${project.id}`;
+  const date = new Date().toISOString().slice(0, 10);
   const output: ExportResourceRequest['output'] = {
     type: 'zip',
     path: `projects/${project.id}`,
-    fileName: `${slug}-${runId.slice(0, 8)}.zip`,
+    fileName: `${date}-${slug}.zip`,
     options: { tempDir: `project-runs/${runId}` },
   };
   const fullRequest = { ...request, subject, context: subject, output, runId, projectSlug };

@@ -397,9 +397,7 @@ export async function runProjectExport(task: ExportResourceTask & { id: string }
             await verifyStagedFiles(run, repository);
             Object.assign(stats, await repository.stats(run.id));
             const projectSlug = run.request.projectSlug ?? `project-${run.project_id}`;
-            const root = run.request.standard
-              ? projectSlug
-              : basename(run.request.output.type === 'zip' ? run.request.output.fileName : 'export', '.zip');
+            const root = basename(run.request.output.type === 'zip' ? run.request.output.fileName : 'export', '.zip');
             const extra: StagedExportFile[] = [];
             const finished = new Date().toISOString();
             if (run.request.standard) {

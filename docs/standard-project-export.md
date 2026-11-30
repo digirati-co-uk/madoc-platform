@@ -1,8 +1,9 @@
 # Standard project export v1
 
 Madoc's Standard export is a ZIP for offline ingestion into Data Foundry. The
-archive has one top-level folder named for the project slug. Paths below are
-relative to that folder. JSON and CSV are UTF-8. Identifiers in paths are Madoc
+archive is named with the UTC request date and a short project slug, for
+example `2026-11-30-drawing-volumes.zip`. Its top-level folder matches the ZIP
+filename without the extension. Paths below are relative to that folder. JSON and CSV are UTF-8. Identifiers in paths are Madoc
 IDs. IIIF source identifiers in the payload point to the original resources.
 
 | Path | Contents |
