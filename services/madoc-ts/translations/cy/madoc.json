@@ -1187,7 +1187,7 @@
   "buttonLink": "dolen botwm",
   "cancel": "Diddymu",
   "captcha_error": "Digwyddodd gwall",
-  "captcha_initial_state": "Rwy'n ddynol",
+  "captcha_initial_state": "Dydw i ddim yn robot",
   "captcha_solved_label": "Rwy'n ddynol",
   "captcha_verifying": "Gwirio...",
   "changes_requested": "gofynnwyd am newidiadau",

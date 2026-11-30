@@ -1340,7 +1340,7 @@
   "cancel": "cancel",
   "canvas": "canvas",
   "captcha_error": "Error",
-  "captcha_initial_state": "I'm a human",
+  "captcha_initial_state": "I am not a robot",
   "captcha_solved_label": "I'm a human",
   "captcha_verifying": "Verifying...",
   "change requested": "change requested",

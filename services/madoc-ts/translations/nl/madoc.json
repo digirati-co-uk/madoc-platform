@@ -1187,7 +1187,7 @@
   "buttonLink": "knoplink",
   "cancel": "annuleer",
   "captcha_error": "Fout",
-  "captcha_initial_state": "Ik ben een mens",
+  "captcha_initial_state": "Ik ben geen robot",
   "captcha_solved_label": "Ik ben een mens",
   "captcha_verifying": "Verifiëren...",
   "changes_requested": "wijzigingen gevraagd",
