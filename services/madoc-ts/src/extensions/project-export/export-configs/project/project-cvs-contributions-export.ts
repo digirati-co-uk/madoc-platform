@@ -10,6 +10,7 @@ import {
 } from '../../../../frontend/shared/utility/tabular-cell-flags';
 import { compareFieldKeysByTabularOrder, getTabularFieldOrderMap } from './tabular-export-order';
 import { resolveSelector } from '../../../../frontend/shared/capture-models/helpers/resolve-selector';
+import { imageRegionColumns } from '../../../../utility/iiif-image-region';
 import { geometryColumns } from '../../utils/geometry-columns';
 import { readExportTargets } from '../../utils/read-export-targets';
 
@@ -331,6 +332,7 @@ export async function exportContributionsCsv(
       canvas?.uri ?? extractOriginalUri((t as any).canvas) ?? extractOriginalUri((item as any).target) ?? null;
     const fieldSelector = item.selector && resolveSelector(item.selector, item.revision);
     const documentSelector = item.document_selector && resolveSelector(item.document_selector, item.revision);
+    const selector = fieldSelector?.state ? fieldSelector : documentSelector || undefined;
 
     const row: any = {
       original_manifest_id: manifestUri,
@@ -363,7 +365,8 @@ export async function exportContributionsCsv(
       revises: item.revises ?? null,
       revision_id: item.revision ?? null,
       canvas_index: canvasInternalId === undefined ? null : (manifest?.canvasIndexes?.get(canvasInternalId) ?? null),
-      ...geometryColumns(fieldSelector?.state ? fieldSelector : documentSelector || undefined),
+      ...geometryColumns(selector),
+      ...imageRegionColumns(canvas?.image, selector),
     };
     return row;
   });

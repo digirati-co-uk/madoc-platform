@@ -68,6 +68,7 @@ export const canvasAnnotationExport: ExportConfig = {
     const resp = await options.api.getSiteCanvasPublishedModels(subject.id, {
       project_id: projectId,
       format,
+      include_image_regions: format === 'w3c-annotation' || undefined,
       include_unlocated: options.config?.include_unlocated || undefined,
     });
 

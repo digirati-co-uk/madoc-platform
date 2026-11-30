@@ -1,9 +1,14 @@
 import { getValue } from '@iiif/helpers';
+import { getCanvasImage } from '../../../utility/iiif-image-region';
 import type { ApiClient } from '../../../gateway/api';
 
 interface ResourceMetadata {
   label?: string;
   uri?: string;
+}
+
+interface CanvasMetadata extends ResourceMetadata {
+  image?: ReturnType<typeof getCanvasImage>;
 }
 
 interface ManifestMetadata extends ResourceMetadata {
@@ -50,9 +55,17 @@ export async function readExportTargets(
       }
       return result;
     }),
-    readDistinct<ResourceMetadata>(canvasIds, async id => {
+    readDistinct<CanvasMetadata>(canvasIds, async id => {
       const { canvas } = await api.getCanvasById(id);
-      return canvas ? { label: getValue(canvas.label), uri: canvas.source_id } : {};
+      return canvas
+        ? {
+            label: getValue(canvas.label),
+            uri: canvas.source_id,
+            image: includeIndexes
+              ? getCanvasImage(canvas.source_id, canvas.width, canvas.height, canvas.items)
+              : undefined,
+          }
+        : {};
     }),
   ]);
   return { manifests, canvases };

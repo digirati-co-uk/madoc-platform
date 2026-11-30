@@ -8,6 +8,7 @@ import { getEffectiveDocument } from '../../../src/frontend/shared/capture-model
 import { serialiseCaptureModel } from '../../../src/frontend/shared/capture-models/helpers/serialise-capture-model';
 import type { CaptureModel } from '../../../src/frontend/shared/capture-models/types/capture-model';
 import { captureModelFieldToW3CAnnotation } from '../../../src/utility/model-annotation-helpers';
+import { getCanvasImage, getImageRegionUrl } from '../../../src/utility/iiif-image-region';
 import { visitCaptureModelAnnotations } from '../../../src/utility/visit-capture-model-annotations';
 
 afterEach(() => cache.clear());
@@ -134,9 +135,41 @@ test('exports project-scoped resolved W3C and preserves multiple models sharing 
     format: 'w3c-annotation',
     project_id: 3,
     include_unlocated: true,
+    include_image_regions: true,
   });
   expect(annotations?.[0].path).toBe('/manifests/4/annotations/3/w3c-annotation/5.json');
   const models = await canvasModelExport.exportData(subject, options);
   expect(models).toHaveLength(1);
   expect(JSON.parse(models?.[0].content.value ?? '{}')).toEqual({ models: [{ id: 'first' }, { id: 'second' }] });
+});
+
+test('generates IIIF box and polygon crop URLs for a single aligned image', () => {
+  const source = 'https://example.org/canvas';
+  const service = { id: 'https://example.org/iiif/image', type: 'ImageService3', profile: 'level1' };
+  const painting = {
+    motivation: 'painting',
+    target: source,
+    body: { type: 'Image', width: 300, height: 300, service: [service] },
+  };
+  const image = getCanvasImage(source, 300, 300, [{ items: [painting] }]);
+  expect(getImageRegionUrl(image, selector('box', 100))).toContain('/100,0,10,10/10,/0/default.jpg');
+  expect(getImageRegionUrl(image, polygon)).toContain('/0,0,10,10/10,/0/default.jpg');
+  expect(getImageRegionUrl(image, selector('clipped', 295))).toContain('/295,0,5,10/5,/0/default.jpg');
+  expect(getImageRegionUrl(image, selector('outside', 300))).toBeUndefined();
+  expect(getCanvasImage(source, 300, 300, [{ items: [painting, painting] }])).toBeUndefined();
+  expect(getCanvasImage(source, 301, 300, [{ items: [painting] }])).toBeUndefined();
+  expect(
+    getCanvasImage(source, 300, 300, [{ items: [{ ...painting, target: source + '#xywh=0,0,100,100' }] }])
+  ).toBeUndefined();
+  const level0 = { ...painting, body: { ...painting.body, service: [{ ...service, profile: 'level0' }] } };
+  expect(
+    getImageRegionUrl(getCanvasImage(source, 300, 300, [{ items: [level0] }]), selector('box', 100))
+  ).toBeUndefined();
+  const v2 = {
+    ...painting,
+    body: { ...painting.body, service: [{ '@id': service.id, profile: 'http://iiif.io/api/image/2/level1.json' }] },
+  };
+  expect(getImageRegionUrl(getCanvasImage(source, 300, 300, [{ items: [v2] }]), selector('box', 100))).toContain(
+    '/100,0,10,10/'
+  );
 });

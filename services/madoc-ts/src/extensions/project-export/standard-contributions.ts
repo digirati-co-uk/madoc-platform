@@ -7,6 +7,7 @@ import { DatabasePoolConnectionType, sql } from 'slonik';
 import type { Document } from '../../frontend/shared/capture-models/types/capture-model';
 import type { BaseField } from '../../frontend/shared/capture-models/types/field-types';
 import type { ExportWork, ProjectExportRun } from '../../repository/project-export-repository';
+import { getCanvasImage, imageRegionColumns } from '../../utility/iiif-image-region';
 import { exportDirectory, writeCandidate } from './export-artifact';
 
 interface ContributionModel {
@@ -16,6 +17,9 @@ interface ContributionModel {
   canvas_id: number | null;
   manifest_source: string | null;
   canvas_source: string | null;
+  canvas_width: number | null;
+  canvas_height: number | null;
+  canvas_items: unknown;
   canvas_index: number | null;
   approved: Array<{ id: string; status: string; revises?: string }>;
 }
@@ -42,12 +46,15 @@ const columns = [
   'region_y',
   'region_width',
   'region_height',
+  'image_service_url',
+  'image_region_url',
 ];
 
 function* documentRows(
   model: ContributionModel,
   approved: Map<string, ContributionModel['approved'][number]>,
   document: Document,
+  image: ReturnType<typeof getCanvasImage>,
   parentPath: string[] = [],
   parentSelector?: BaseField['selector']
 ): Generator<Record<string, unknown>> {
@@ -59,7 +66,7 @@ function* documentRows(
     for (const child of children) {
       if (!child || typeof child !== 'object') continue;
       if (child.type === 'entity' && 'properties' in child) {
-        yield* documentRows(model, approved, child as Document, path, documentSelector);
+        yield* documentRows(model, approved, child as Document, image, path, documentSelector);
         continue;
       }
       const field = child as BaseField;
@@ -90,6 +97,7 @@ function* documentRows(
         region_y: coordinates?.y,
         region_width: coordinates?.width,
         region_height: coordinates?.height,
+        ...imageRegionColumns(image, selector),
       };
     }
   }
@@ -111,6 +119,7 @@ async function* contributionRows(db: DatabasePoolConnectionType, run: ProjectExp
       )
       select m.id, doc.document_data, membership.parent_id as manifest_id, membership.subject_id as canvas_id,
         membership.item_index as canvas_index, manifest.source as manifest_source, canvas.source as canvas_source,
+        canvas.width as canvas_width, canvas.height as canvas_height, canvas.items_json as canvas_items,
         (
           select coalesce(json_agg(json_build_object('id', rev.id, 'status', rev.status, 'revises', rev.revises)), '[]')
           from capture_model_revision rev
@@ -145,7 +154,18 @@ async function* contributionRows(db: DatabasePoolConnectionType, run: ProjectExp
     for (const model of models) {
       cursor = model.id;
       if (model.canvas_id === null || !model.document_data || !model.approved.length) continue;
-      yield* documentRows(model, new Map(model.approved.map(revision => [revision.id, revision])), model.document_data);
+      const image = getCanvasImage(
+        model.canvas_source ?? undefined,
+        model.canvas_width,
+        model.canvas_height,
+        model.canvas_items
+      );
+      yield* documentRows(
+        model,
+        new Map(model.approved.map(revision => [revision.id, revision])),
+        model.document_data,
+        image
+      );
     }
   }
 }

@@ -16,6 +16,7 @@ import { parseProjectId } from '../../utility/parse-project-id';
 import { gatewayHost } from '../../gateway/api.server';
 import type { CaptureModel } from '../../frontend/shared/capture-models/types/capture-model';
 import type { CaptureModelSnippet } from '../../types/schemas/capture-model-snippet';
+import { getCanvasImage, getImageRegionUrl } from '../../utility/iiif-image-region';
 import { visitCaptureModelAnnotations } from '../../utility/visit-capture-model-annotations';
 
 export type SitePublishedModelsQuery = {
@@ -31,6 +32,7 @@ export type SitePublishedModelsQuery = {
   model_id?: string;
   selectors?: boolean;
   include_unlocated?: boolean;
+  include_image_regions?: boolean;
   derived_from?: string;
   version?: 'source' | '3.0' | '2.1';
   reviews?: boolean;
@@ -47,6 +49,7 @@ export const sitePublishedModels: RouteMiddleware<{ slug: string; id: string }> 
     m: manifestId,
   } = context.query as SitePublishedModelsQuery;
   const selectors = castBool(context.query.selectors);
+  const includeImageRegions = format === 'w3c-annotation' && castBool(context.query.include_image_regions);
 
   const isAdmin = !!jwt?.scope.includes('site.admin');
 
@@ -92,8 +95,11 @@ export const sitePublishedModels: RouteMiddleware<{ slug: string; id: string }> 
     source: string;
     width: number | null;
     height: number | null;
+    items_json: unknown;
   }>`
-    select ir.id, ir.source, ir.width, ir.height from iiif_resource ir
+    select ir.id, ir.source, ir.width, ir.height,
+      ${includeImageRegions ? sql`ir.items_json` : sql`null`} as items_json
+    from iiif_resource ir
     join iiif_derived_resource dr on dr.resource_id = ir.id
     where ir.id = ${Number(context.params.id)} and dr.site_id = ${site.id} and dr.resource_type = 'canvas'
   `);
@@ -113,6 +119,7 @@ export const sitePublishedModels: RouteMiddleware<{ slug: string; id: string }> 
     if (project) params.set('project_id', String(project.id));
     if (modelId) params.set('model_id', modelId);
     if (selectors) params.set('selectors', 'true');
+    if (includeImageRegions) params.set('include_image_regions', 'true');
     if (castBool(context.query.include_unlocated)) params.set('include_unlocated', 'true');
     if (isAdmin && castBool(context.query.reviews)) params.set('reviews', 'true');
     return `${gatewayHost}${context.path}?${params}`;
@@ -151,8 +158,7 @@ export const sitePublishedModels: RouteMiddleware<{ slug: string; id: string }> 
     const targets = Array.isArray(resolved.target) ? resolved.target : [resolved.target];
     if (
       model_id &&
-      (!targets.some(target => target?.id === modelTarget) ||
-        (derivedFrom && resolved.derivedFrom !== derivedFrom))
+      (!targets.some(target => target?.id === modelTarget) || (derivedFrom && resolved.derivedFrom !== derivedFrom))
     ) {
       throw new NotFound('Model not found');
     }
@@ -199,7 +205,10 @@ export const sitePublishedModels: RouteMiddleware<{ slug: string; id: string }> 
     case 'w3c-annotation': {
       const render =
         format === 'open-annotation' ? captureModelFieldToOpenAnnotation : captureModelFieldToW3CAnnotation;
-      const annotations: ReturnType<typeof render>[] = [];
+      const annotations: (ReturnType<typeof render> & { 'madoc:imageRegionUrl'?: string })[] = [];
+      const image = includeImageRegions
+        ? getCanvasImage(resp.source, resp.width, resp.height, resp.items_json)
+        : undefined;
       for (const model of resolvedModels) {
         const tabularSelectors = getTabularAnnotationSelectors(
           model,
@@ -209,7 +218,11 @@ export const sitePublishedModels: RouteMiddleware<{ slug: string; id: string }> 
         visitCaptureModelAnnotations(
           model.document,
           { tabularSelectors, selectorsOnly: selectors, includeUnlocated: castBool(context.query.include_unlocated) },
-          (id, value, selector) => annotations.push(render(id, value, selector, defaultOptions))
+          (id, value, selector) => {
+            const annotation = render(id, value, selector, defaultOptions);
+            const url = getImageRegionUrl(image, selector);
+            annotations.push(url ? { ...annotation, 'madoc:imageRegionUrl': url } : annotation);
+          }
         );
       }
 
