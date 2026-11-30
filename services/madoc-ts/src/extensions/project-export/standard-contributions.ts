@@ -123,15 +123,15 @@ async function* contributionRows(db: DatabasePoolConnectionType, run: ProjectExp
         from madoc_project_export_work w
         where w.run_id = ${run.id} and w.subject_type = 'canvas' and w.format_index = 0
           and w.subject_id = (
-            select substring(target ->> 'id' from '^urn:madoc:canvas:([0-9]{1,10})$')::bigint
-            from jsonb_array_elements(case when jsonb_typeof(m.target) = 'array' then m.target else '[]'::jsonb end) target
-            where target ->> 'id' ~ '^urn:madoc:canvas:[0-9]{1,10}$'
+            select substring(model_target.value ->> 'id' from '^urn:madoc:canvas:([0-9]{1,10})$')::bigint
+            from jsonb_array_elements(case when jsonb_typeof(m.target) = 'array' then m.target else '[]'::jsonb end) as model_target(value)
+            where model_target.value ->> 'id' ~ '^urn:madoc:canvas:[0-9]{1,10}$'
             limit 1
           )
           and (
             not exists (
-              select 1 from jsonb_array_elements(case when jsonb_typeof(m.target) = 'array' then m.target else '[]'::jsonb end) target
-              where target ->> 'id' ~ '^urn:madoc:manifest:[0-9]+$'
+              select 1 from jsonb_array_elements(case when jsonb_typeof(m.target) = 'array' then m.target else '[]'::jsonb end) as model_target(value)
+              where model_target.value ->> 'id' ~ '^urn:madoc:manifest:[0-9]+$'
             )
             or m.target @> jsonb_build_array(jsonb_build_object('id', 'urn:madoc:manifest:' || w.parent_id))
           )
