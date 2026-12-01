@@ -26,6 +26,7 @@ import { SettingsIcon } from '../../shared/icons/SettingsIcon';
 import { FloatingToolbar } from '../../shared/atoms/FloatingToolbar';
 import { HrefLink } from '../../shared/utility/href-link';
 import { ConfigurationImportExport } from './ConfigurationImportExport';
+import { ReviewerPoolPicker, ReviewerPoolPickerRef } from '../features/reviewer-picker/ReviewerPoolPicker';
 import type { ConfigurationScope } from './ConfigurationImportExport';
 
 interface EditProjectConfigurationProps {
@@ -40,6 +41,7 @@ interface EditProjectConfigurationProps {
 
 export function EditProjectConfiguration(props: EditProjectConfigurationProps) {
   const { getItemProps, onKeyDown, openAll, closeAll } = useAccordionItems(5);
+  const reviewerPoolRef = useRef<ReviewerPoolPickerRef>(null);
   const reviewRef = useRef<EditorShorthandCaptureModelRef>(null);
   const interfaceRef = useRef<EditorShorthandCaptureModelRef>(null);
   const searchRef = useRef<EditorShorthandCaptureModelRef>(null);
@@ -50,6 +52,8 @@ export function EditProjectConfiguration(props: EditProjectConfigurationProps) {
   const { scrollToTop } = useAdminLayout();
   const projectConfiguration = importedConfig || props.configuration;
   const updateKey = importedConfig ? JSON.stringify(importedConfig) : props.updateKey;
+  const isProject = props.configurationScope === 'project';
+  const { manuallyAssignedReviewer, ...projectReviewTemplate } = ProjectConfigReview;
   const contributionsTemplate = props.contributionsTemplate ?? ProjectConfigContributions;
   const { t } = useTranslation();
   const [didSave, setDidSave] = useShortMessage();
@@ -58,6 +62,7 @@ export function EditProjectConfiguration(props: EditProjectConfigurationProps) {
     // Combine config from refs.
     const config = {
       ...(reviewRef.current?.getData() || {}),
+      ...(reviewerPoolRef.current?.getData() || {}),
       ...(interfaceRef.current?.getData() || {}),
       ...(searchRef.current?.getData() || {}),
       ...(contributionsRef.current?.getData() || {}),
@@ -162,8 +167,21 @@ export function EditProjectConfiguration(props: EditProjectConfigurationProps) {
             ref={reviewRef}
             immutableFields={props.immutableFields}
             data={projectConfiguration}
-            template={ProjectConfigReview}
+            template={isProject ? projectReviewTemplate : ProjectConfigReview}
           />
+          {isProject ? (
+            <ReviewerPoolPicker
+              key={updateKey}
+              ref={reviewerPoolRef}
+              config={{
+                reviewerPool: projectConfiguration.reviewerPool,
+                manuallyAssignedReviewer: projectConfiguration.manuallyAssignedReviewer,
+              }}
+              disabled={props.immutableFields?.some(
+                field => field === 'reviewerPool' || field === 'manuallyAssignedReviewer'
+              )}
+            />
+          ) : null}
         </AccordionItem>
 
         <AccordionItem

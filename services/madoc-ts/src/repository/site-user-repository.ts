@@ -125,7 +125,7 @@ export class SiteUserRepository extends BaseRepository {
     `,
 
     getSiteUserById: (id: number, siteId: number) => sql<SiteUser>`
-        select id, name, "user".role, sp.role as site_role, "user".terms_accepted
+        select id, name, "user".role, sp.role as site_role, "user".terms_accepted, "user".automated
         from "user"
                  left outer join site_permission sp on "user".id = sp.user_id and sp.site_id = ${siteId}
         where id = ${id}

@@ -4,6 +4,7 @@ import { RouteMiddleware } from '../../types/route-middleware';
 import { ProjectConfiguration } from '../../types/schemas/project-configuration';
 import { mergeProjectConfiguration } from '../../utility/merge-project-configuration';
 import { NotFound } from '../../utility/errors/not-found';
+import { RequestError } from '../../utility/errors/request-error';
 import { parseEtag } from '../../utility/parse-etag';
 import { parseProjectId } from '../../utility/parse-project-id';
 import { userWithScope } from '../../utility/user-with-scope';
@@ -38,6 +39,15 @@ export const updateSiteConfiguration: RouteMiddleware<{}, Partial<ProjectConfigu
 
   // POST body is the configuration.
   const configurationRequest = context.requestBody;
+  const { reviewerPool } = configurationRequest;
+  if (
+    reviewerPool !== undefined &&
+    (!Array.isArray(reviewerPool) ||
+      reviewerPool.some(id => !Number.isSafeInteger(id) || id <= 0) ||
+      new Set(reviewerPool).size !== reviewerPool.length)
+  ) {
+    throw new RequestError('The reviewer pool must contain distinct user IDs');
+  }
 
   //  - Make query to the config service
   const rawConfigurationObject = await userApi.getConfiguration<ProjectConfiguration>('madoc', configRequest);

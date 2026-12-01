@@ -1,8 +1,10 @@
+import { NotFoundError, sql } from 'slonik';
 import { RouteMiddleware } from '../../types/route-middleware';
 import { api } from '../../gateway/api.server';
 import { optionalUserWithScope } from '../../utility/user-with-scope';
 import { RequestError } from '../../utility/errors/request-error';
 import type { CrowdsourcingTask } from '../../gateway/tasks/crowdsourcing-task';
+import { parseUrn } from '../../utility/parse-urn';
 import { hasTabularFlaggedCells } from '../../utility/tabular-flags';
 
 export const assignReview: RouteMiddleware<
@@ -13,8 +15,7 @@ export const assignReview: RouteMiddleware<
 > = async context => {
   const { siteId } = optionalUserWithScope(context, ['site.admin']);
   const { id } = context.params;
-  const { task_id } = context.request.body;
-  let excludeAutomated = false;
+  const task_id = context.requestBody?.task_id;
   const userApi = api.asUser({ siteId });
 
   if (!task_id) {
@@ -62,120 +63,118 @@ export const assignReview: RouteMiddleware<
     }
   }
 
-  if (hasFlaggedSubmissions) {
-    excludeAutomated = true;
-  }
+  const { reviewerPool, adminsAreReviewers, randomlyAssignReviewer, manuallyAssignedReviewer } = project.config;
+  const roles = ['trusted-user', 'reviewer'];
+  const hasPool = Boolean(reviewerPool?.length);
+  const reviewers =
+    hasPool || randomlyAssignReviewer
+      ? await context.siteManager.getUsersByRoles(siteId, roles, hasPool || Boolean(adminsAreReviewers))
+      : [];
+  const pool = reviewers.filter(
+    user => (!hasPool || reviewerPool?.includes(user.id)) && (!hasFlaggedSubmissions || !user.automated)
+  );
+  const parent =
+    task.parent_task && task.parent_task !== project.task_id ? await userApi.getTaskById(task.parent_task) : undefined;
+  const subject = parseUrn(task.subject);
+  const manifest =
+    subject?.type === 'manifest' ? subject : parseUrn(task.subject_parent || parent?.subject_parent || '');
+  const manifestSubject =
+    project.config.claimGranularity === 'manifest' &&
+    project.config.keepManifestReviewsTogether !== false &&
+    manifest?.type === 'manifest'
+      ? `urn:madoc:manifest:${manifest.id}`
+      : undefined;
 
-  if (!hasFlaggedSubmissions && task.parent_task && task.parent_task !== project.task_id) {
-    // Check if the parent task is assigned to someone, and use that instead.
-    const parentTask = await userApi.getTaskById(task.parent_task);
-    if (parentTask.assignee && !parentTask.assignee.is_service) {
-      await userApi.assignUserToTask(task.id, {
-        id: parentTask.assignee.id,
-        name: parentTask.assignee.name,
-      });
-
-      context.response.body = {
-        user: parentTask.assignee,
-        reason: 'Parent task is assigned to this user.',
-      };
-
-      return;
+  const assign = async (user: { id: number; name: string }, reason: string) => {
+    await userApi.assignUserToTask(task.id, { id: `urn:madoc:user:${user.id}`, name: user.name });
+    return { user, reason };
+  };
+  const getAvailableUser = async (id: number) => {
+    try {
+      const user = await context.siteManager.getSiteUserById(id, siteId);
+      return user.site_role && (!hasFlaggedSubmissions || !user.automated) ? user : undefined;
+    } catch (error) {
+      if (!(error instanceof NotFoundError)) throw error;
+      return undefined;
     }
-  }
+  };
 
-  if (project.config.randomlyAssignReviewer) {
-    const includeAdmins = project.config.adminsAreReviewers;
+  const pick = async () => {
+    if (manifestSubject) {
+      // The assignment itself is the durable record. Renewed or concurrent queue jobs
+      // read it under the same project/manifest lock before choosing another reviewer.
+      const current = await userApi.getTask(task.id, { assignee: true });
+      const currentAssignee = current.assignee && !current.assignee.is_service && parseUrn(current.assignee.id);
+      if (currentAssignee && currentAssignee.type === 'user') {
+        return { user: currentAssignee, reason: 'This review already has an assignee.' };
+      }
 
-    // 1. Find all reviewers
-    let users = await context.siteManager.getUsersByRoles(siteId, ['trusted-user', 'reviewer'], !!includeAdmins);
-    if (excludeAutomated) {
-      users = users.filter(user => !user.automated);
+      const query = { root_task_id: project.task_id, type: 'crowdsourcing-review', detail: true, all_tasks: true };
+      const [canvasReviews, manifestReviews] = await Promise.all([
+        userApi.getTasks(1, { ...query, subject_parent: manifestSubject, all: true }),
+        userApi.getTasks(1, { ...query, subject: manifestSubject, all: true }),
+      ]);
+      const related = [...canvasReviews.tasks, ...manifestReviews.tasks].sort(
+        (a, b) => (a.created_at || '').localeCompare(b.created_at || '') || (a.id || '').localeCompare(b.id || '')
+      );
+
+      // Use the first surviving eligible assignment, including completed reviews.
+      // Rejected records and reviewers no longer in scope cannot anchor future work.
+      for (const sibling of related) {
+        const assignee = sibling.assignee;
+        if (sibling.status === -1 || sibling.id === task.id || !assignee || assignee.is_service) continue;
+        const reviewer = parseUrn(assignee.id);
+        if (reviewer?.type !== 'user') continue;
+        const candidate = pool.find(user => user.id === reviewer.id);
+        if (candidate) return assign(candidate, 'Assigned to the reviewer already working on this manifest.');
+        if (!hasPool && !randomlyAssignReviewer) {
+          if (manuallyAssignedReviewer && reviewer.id !== Number(manuallyAssignedReviewer)) continue;
+          const user = await getAvailableUser(reviewer.id);
+          if (user && (manuallyAssignedReviewer || user.site_role === 'admin' || roles.includes(user.site_role || ''))) {
+            return assign(user, 'Assigned to the reviewer already working on this manifest.');
+          }
+        }
+      }
     }
 
-    if (users.length) {
-      // 2. Choose one at random.
-      const randomNumber = Math.floor(Math.random() * users.length) % users.length;
-      const user = users[randomNumber];
+    if (!hasPool && !hasFlaggedSubmissions && parent?.assignee && !parent.assignee.is_service) {
+      await userApi.assignUserToTask(task.id, { id: parent.assignee.id, name: parent.assignee.name });
+      return { user: parent.assignee, reason: 'Parent task is assigned to this user.' };
+    }
+
+    const candidate = pool[Math.floor(Math.random() * pool.length)];
+    if (candidate) {
+      return assign(
+        candidate,
+        hasPool ? 'Assigned from the project reviewer pool.' : 'Randomly assigned from the site reviewers.'
+      );
+    }
+    if (hasPool || (randomlyAssignReviewer && !hasFlaggedSubmissions)) {
+      return { user: null, reason: 'No eligible reviewers are available.' };
+    }
+
+    if (manuallyAssignedReviewer) {
+      const user = await getAvailableUser(Number(manuallyAssignedReviewer));
       if (user) {
-        await userApi.assignUserToTask(task.id, {
-          id: `urn:madoc:user:${user.id}`,
-          name: user.name,
-        });
-
-        context.response.body = {
-          user: user,
-          reason: 'Randomly assigned to this user via site configuration.',
-        };
-
-        return;
+        return assign(user, 'Assigned to the configured custom reviewer.');
       }
     }
 
-    if (!excludeAutomated) {
-      return;
-    }
-  }
+    const admins = (await context.siteManager.getUsersByRoles(siteId, ['admin'])).filter(
+      user => !hasFlaggedSubmissions || !user.automated
+    );
+    const creator = await context.siteManager.getSiteCreator(siteId);
+    const fallback = admins.find(user => user.id === creator?.id) || admins[0];
+    if (fallback) return assign(fallback, 'Unable to find a reviewer, falling back to a site admin.');
 
-  if (project.config.manuallyAssignedReviewer) {
-    // Then assign to this one reviewer.
-    const userId = project.config.manuallyAssignedReviewer;
-    if (userId) {
-      // 1. Get users name
-      const user = await context.siteManager.getSiteUserById(userId, siteId);
+    return { user: null, reason: 'No eligible reviewers are available.' };
+  };
 
-      if (user && (!excludeAutomated || !user.automated)) {
-        await userApi.assignUserToTask(task.id, {
-          id: `urn:madoc:user:${user.id}`,
-          name: user.name,
-        });
-
-        context.response.body = {
-          user: user,
-          reason: 'Manually assigned to this user via site configuration.',
-        };
-
-        return;
-      }
-    }
-  }
-
-  // Fallback to site owner if they are an admin.
-  let admins = await context.siteManager.getUsersByRoles(siteId, ['admin']);
-  if (excludeAutomated) {
-    admins = admins.filter(admin => !admin.automated);
-  }
-  const ids = admins.map(u => u.id);
-  const creator = await context.siteManager.getSiteCreator(siteId);
-
-  if (creator && ids.indexOf(creator.id) !== -1) {
-    await userApi.assignUserToTask(task.id, {
-      id: `urn:madoc:user:${creator.id}`,
-      name: creator.name,
-    });
-
-    context.response.body = {
-      user: creator,
-      reason: 'Unable to find a reviewer, falling back to a site admin (creator).',
-    };
-
-    return;
-  }
-
-  const fallback = admins[0];
-  if (fallback) {
-    await userApi.assignUserToTask(task.id, {
-      id: `urn:madoc:user:${fallback.id}`,
-      name: fallback.name,
-    });
-
-    context.response.body = {
-      user: fallback,
-      reason: 'Unable to find a reviewer, falling back to a site admin.',
-    };
-
-    return;
-  }
-
-  throw new Error('Unable to find user');
+  context.response.body = manifestSubject
+    ? await context.connection.transaction(async connection => {
+        const key = `madoc:reviewer:${siteId}:${project.id}:${manifestSubject}`;
+        await connection.query(sql`select pg_advisory_xact_lock(hashtext(${key})::bigint)`);
+        return pick();
+      })
+    : await pick();
 };

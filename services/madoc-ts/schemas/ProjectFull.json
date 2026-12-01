@@ -293,6 +293,15 @@
         "manuallyAssignedReviewer": {
           "type": "number"
         },
+        "reviewerPool": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "keepManifestReviewsTogether": {
+          "type": "boolean"
+        },
         "adminsAreReviewers": {
           "type": "boolean"
         },

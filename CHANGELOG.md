@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added annotation plaintext to transcriptions, search and capture-model prefilling, and displayed plaintext `seeAlso` resources as viewer transcriptions.
 - Added source-property restoration for existing manifests and a global-administrator-only backfill across all sites from System status, with progress and failure reporting.
 - Added draft canvas release on My work and admin unassignment in the canvas Assign dialog so another volunteer can claim the canvas. ([NS-94](https://digirati.atlassian.net/browse/NS-94))
+- Added named project reviewer pools and assigned reviews for the same manifest to one reviewer by default in manifest-claim projects. ([MAD-1541](https://digirati.atlassian.net/browse/MAD-1541), [MAD-1538](https://digirati.atlassian.net/browse/MAD-1538))
 
 ### Changed
 

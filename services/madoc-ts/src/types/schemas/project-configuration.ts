@@ -37,6 +37,8 @@ export type ProjectConfiguration = TabularProjectConfigurationFields & {
   allowSubmissionsWhenCanvasComplete: boolean;
   randomlyAssignReviewer: boolean;
   manuallyAssignedReviewer?: number | null;
+  reviewerPool?: number[];
+  keepManifestReviewsTogether?: boolean;
   adminsAreReviewers: boolean;
   hideCompletedResources: boolean;
   contributionWarningTime: false | number;
@@ -271,6 +273,8 @@ export type ProjectConfigurationNEW = TabularProjectConfigurationFields & {
   randomlyAssignReviewer: boolean;
   adminsAreReviewers: boolean;
   manuallyAssignedReviewer?: number | null;
+  reviewerPool?: number[];
+  keepManifestReviewsTogether?: boolean;
   revisionApprovalsRequired: number;
 
   reviewOptions?: {
