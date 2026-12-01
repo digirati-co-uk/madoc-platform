@@ -2,6 +2,9 @@ import { RouteMiddleware } from '../../types/route-middleware';
 import { api } from '../../gateway/api.server';
 import { userWithScope } from '../../utility/user-with-scope';
 import { NotFound } from '../../utility/errors/not-found';
+import { RequestError } from '../../utility/errors/request-error';
+import { canUpdateCanvasContributionInReview } from '../../utility/claim-utilities';
+import { parseUrn } from '../../utility/parse-urn';
 
 export const statusToClaimMap = {
   [-1]: ' Rejected',
@@ -12,10 +15,10 @@ export const statusToClaimMap = {
 } as { [key: number]: string };
 
 export const updateResourceClaim: RouteMiddleware<
-  { claimId: string },
+  { id: string; claimId: string },
   { status: number; revisionId?: string }
 > = async context => {
-  const { siteId, userUrn } = userWithScope(context, ['models.contribute']);
+  const { siteId, siteUrn, userUrn } = userWithScope(context, ['models.contribute']);
   const userApi = api.asUser({ siteId });
   const taskId = context.params.claimId;
   const { status, revisionId } = context.requestBody;
@@ -33,6 +36,19 @@ export const updateResourceClaim: RouteMiddleware<
 
   if (typeof statusToClaimMap[status] === 'undefined') {
     throw new Error('Invalid status');
+  }
+
+  if (parseUrn(task.subject)?.type === 'canvas' && !canUpdateCanvasContributionInReview(task, status, revisionId)) {
+    const project = await userApi.getProject(context.params.id);
+    const projectUrn = `urn:madoc:project:${project.id}`;
+    if (!task.context?.includes(projectUrn) && (!project.task_id || task.root_task !== project.task_id)) {
+      throw new NotFound();
+    }
+
+    const config = await userApi.getProjectConfiguration(project.id, siteUrn);
+    if (config.modelPageOptions?.preventContributionAfterSubmission) {
+      throw new RequestError('Cannot update task in review');
+    }
   }
 
   // 2. Update task status and revision.

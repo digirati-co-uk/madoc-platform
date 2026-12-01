@@ -27,6 +27,7 @@ export const ContinueCanvasSubmission: React.FC = () => {
     canUserSubmit,
     isLoading,
     canContribute,
+    canSubmitAfterSubmission,
     preventFurtherSubmission,
     canCanvasTakeSubmission,
   } = useCanvasUserTasks();
@@ -82,6 +83,16 @@ export const ContinueCanvasSubmission: React.FC = () => {
     );
   }
 
+  if (project && !canSubmitAfterSubmission) {
+    return (
+      <ProjectDetailWrapper>
+        <Button $primary as={HrefLink} href={createLink({ canvasId, subRoute: 'model' })}>
+          {t('View submissions')}
+        </Button>
+      </ProjectDetailWrapper>
+    );
+  }
+
   if (project && continueSubmission?.length) {
     const revision = continueSubmission[0].state.revisionId;
     const notStarted = continueSubmission[0].status === 0;
@@ -108,12 +119,12 @@ export const ContinueCanvasSubmission: React.FC = () => {
           {continueCount
             ? t('Continue submission ({{count}})', { count: continueCount || 1 })
             : notStarted
-            ? t('Contribute')
-            : started
-            ? t('Continue submission')
-            : canUserSubmit && !preventFurtherSubmission
-            ? t('Add new submission')
-            : t('View submissions')}
+              ? t('Contribute')
+              : started
+                ? t('Continue submission')
+                : canUserSubmit && !preventFurtherSubmission
+                  ? t('Add new submission')
+                  : t('View submissions')}
         </Button>
       </ProjectDetailWrapper>
     );
