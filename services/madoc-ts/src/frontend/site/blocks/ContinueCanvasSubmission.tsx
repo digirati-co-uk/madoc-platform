@@ -18,7 +18,7 @@ import { useRelativeLinks } from '../hooks/use-relative-links';
 import { useRouteContext } from '../hooks/use-route-context';
 import { useSiteConfiguration } from '../features/SiteConfigurationContext';
 
-export const ContinueCanvasSubmission: React.FC = () => {
+export function ContinueCanvasSubmission() {
   const { t } = useTranslation();
   const { projectId, canvasId } = useRouteContext();
   const {
@@ -185,7 +185,7 @@ export const ContinueCanvasSubmission: React.FC = () => {
       </ProjectListingItem>
     </div>
   );
-};
+}
 
 blockEditorFor(ContinueCanvasSubmission, {
   type: 'default.ContinueCanvasSubmission',
