@@ -8,6 +8,7 @@ import { useManifestUserTasks } from './use-manifest-user-tasks';
 import { useProjectCanvasTasks } from './use-project-canvas-tasks';
 import { RouteContext } from './use-route-context';
 import { isContinuableTaskStatus } from '../../../utility/resource-status';
+import { isContributionInReview, resourceTaskCountsAsContribution } from '../../../utility/claim-utilities';
 
 const defaultScope: any[] = [];
 export function useCanvasUserTasks() {
@@ -56,16 +57,13 @@ export function useCanvasUserTasks() {
   );
 
   return useMemo(() => {
-    let userTasks = canvasTask ? canvasTask.userTasks : undefined;
+    const canvasUserTasks = canvasTask?.userTasks || [];
     const isManifestGranularity = config.project.claimGranularity === 'manifest';
+    const userTasks = isManifestGranularity && manifestTasks ? manifestTasks.userTasks : canvasTask?.userTasks;
 
-    if (isManifestGranularity && manifestTasks) {
-      userTasks = manifestTasks.userTasks;
-    }
-
-    const userContributions = (userTasks || []).filter(
-      task => task.type === 'crowdsourcing-task' && task.status !== -1
-    );
+    // Manifest claims grant access to the canvas. Submission restrictions belong to
+    // the user's tasks for this canvas, since each canvas is reviewed separately.
+    const userContributions = canvasUserTasks.filter(resourceTaskCountsAsContribution);
 
     const canContribute =
       user &&
@@ -98,11 +96,13 @@ export function useCanvasUserTasks() {
     }
 
     const canSubmitAfterRejection = config.project.modelPageOptions?.preventContributionAfterRejection
-      ? !userTasks?.some(task => task.status === -1)
+      ? !canvasUserTasks.some(
+          task => task.type === 'crowdsourcing-task' && task.status === -1 && task.status_text !== 'abandoned'
+        )
       : true;
 
     const canSubmitAfterSubmission = config.project.modelPageOptions?.preventContributionAfterSubmission
-      ? !userContributions?.some(task => task.status === 2)
+      ? !userContributions.some(isContributionInReview)
       : true;
 
     const canSubmitMultiple = config.project.modelPageOptions?.preventMultipleUserSubmissionsPerResource
@@ -139,6 +139,7 @@ export function useCanvasUserTasks() {
       completed,
       canClaimCanvas,
       canContribute,
+      canSubmitAfterSubmission,
       updateClaim,
       updatedAt,
       refetch,

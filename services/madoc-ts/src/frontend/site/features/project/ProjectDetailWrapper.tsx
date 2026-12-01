@@ -11,7 +11,12 @@ import { Button } from '../../../shared/navigation/Button';
 import { HrefLink } from '../../../shared/utility/href-link';
 import { LocaleString } from '../../../shared/components/LocaleString';
 
-export const ProjectDetailWrapper: React.FC<{ message?: any }> = ({ message, children }) => {
+type ProjectDetailWrapperProps = {
+  message?: React.ReactNode;
+  children?: React.ReactNode;
+};
+
+export function ProjectDetailWrapper({ message, children }: ProjectDetailWrapperProps) {
   const { projectId } = useRouteContext();
   const { data: project } = useProject();
   const { t } = useTranslation();
@@ -42,4 +47,4 @@ export const ProjectDetailWrapper: React.FC<{ message?: any }> = ({ message, chi
       {message}
     </div>
   );
-};
+}
