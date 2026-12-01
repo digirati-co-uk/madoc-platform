@@ -225,7 +225,7 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient) =
           console.log(err);
         });
 
-        if (userId) {
+        if (userId && task.status_text !== 'abandoned') {
           const user = parseUrn(userId);
           if (user && user.id) {
             const subject = task.metadata?.subject;

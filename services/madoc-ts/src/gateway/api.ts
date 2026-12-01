@@ -1154,6 +1154,16 @@ export class ApiClient {
     });
   }
 
+  async revokeResourceClaimOnCanvas(
+    projectId: string | number,
+    claim: { taskId: string; canvasId: number; manifestId?: number; userId?: number }
+  ) {
+    return this.request<void>(`/api/madoc/projects/${projectId}/revoke-claim`, {
+      method: 'POST',
+      body: claim,
+    });
+  }
+
   async revokeResourceClaimOnManifest(projectId: string | number, manifestId: number) {
     return this.request<{ claim: CrowdsourcingTask }>(`/api/madoc/projects/${projectId}/revoke-claim`, {
       method: 'POST',

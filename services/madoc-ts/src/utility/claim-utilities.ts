@@ -35,6 +35,7 @@ export function canUserClaimResource(options: {
     for (const subtask of options.task.subtasks || []) {
       if (
         subtask.type === 'crowdsourcing-task' &&
+        subtask.status_text !== 'abandoned' &&
         subtask.assignee &&
         subtask.assignee.id === `urn:madoc:user:${options.userId}`
       ) {
@@ -113,4 +114,8 @@ export function findUserManifestTask(manifestId: number | string, userId: number
   }
 
   return findUseManifestTaskFromList(manifestId, userId, parent.subtasks);
+}
+
+export function isDraftResourceClaim(task: Pick<BaseTask, 'type' | 'status'>) {
+  return task.type === 'crowdsourcing-task' && (task.status === 0 || task.status === 1);
 }
