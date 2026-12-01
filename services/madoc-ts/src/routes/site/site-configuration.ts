@@ -1,7 +1,7 @@
 import { getProject } from '../../database/queries/project-queries';
 import { RouteMiddleware } from '../../types/route-middleware';
 import { castBool } from '../../utility/cast-bool';
-import { mergeProjectConfiguration } from '../../utility/merge-project-configuration';
+import { configurationLayers } from '../../utility/configuration-layers';
 import { parseProjectId } from '../../utility/parse-project-id';
 
 export type SiteConfigurationQuery = {
@@ -14,7 +14,10 @@ export const siteConfiguration: RouteMiddleware<{ slug: string }> = async contex
   const collectionId = context.query.collection_id;
   const { site, siteApi } = context.state;
 
-  const parsedId = context.query.project_id ? parseProjectId(context.query.project_id) : null;
+  const parsedId =
+    typeof context.query.project_id === 'string' && context.query.project_id
+      ? parseProjectId(context.query.project_id)
+      : null;
   const project = parsedId ? await context.connection.one(getProject(parsedId, site.id)) : null;
   const projectId = project ? project.id : null;
   const showSource = castBool(context.query.show_source || '');
@@ -35,16 +38,11 @@ export const siteConfiguration: RouteMiddleware<{ slug: string }> = async contex
     configRequest.push(`urn:madoc:collection:${collectionId}`);
   }
 
-  const configResponse = await siteApi.getConfiguration('madoc', configRequest);
-
-  if (!configResponse || !configResponse.config || !configResponse.config[0]) {
-    // @todo should we load the default configuration?
-    context.response.body = staticConfiguration;
-    context.response.status = 200;
-    return;
-  }
-
-  const resolvedConfig = mergeProjectConfiguration(staticConfiguration, configResponse.config[0].config_object);
+  const { effective: resolvedConfig, layers } = await configurationLayers(
+    keys => siteApi.getConfiguration('madoc', keys),
+    configRequest,
+    staticConfiguration
+  );
 
   if (showSource) {
     // Better merging, to show which values are coming from where.
@@ -54,26 +52,26 @@ export const siteConfiguration: RouteMiddleware<{ slug: string }> = async contex
     };
 
     if (configRequest.length > 1) {
-      const siteConfig = await siteApi.getConfiguration('madoc', [`urn:madoc:site:${site.id}`]);
-      if (siteConfig && siteConfig.config && siteConfig.config[0]) {
+      const siteConfig = layers[0];
+      const resolvedValues: Record<string, unknown> = { ...resolvedConfig };
+      if (siteConfig) {
         // Need to diff the config.
-        const siteConfigObject = siteConfig.config[0].config_object;
+        const siteConfigObject: Record<string, unknown> = { ...siteConfig.config_object };
         for (const key of Object.keys(siteConfigObject)) {
           const value = siteConfigObject[key];
-          if (JSON.stringify(value) !== JSON.stringify(resolvedConfig[key])) {
-            sources.siteConfig.push({ property: key, original: resolvedConfig[key], override: value });
+          if (JSON.stringify(value) !== JSON.stringify(resolvedValues[key])) {
+            sources.siteConfig.push({ property: key, original: resolvedValues[key], override: value });
           }
         }
       }
 
       // Same thing for staticConfig.
-      for (const key of Object.keys(staticConfiguration)) {
-        const value = (staticConfiguration as any)[key];
+      for (const [key, value] of Object.entries(staticConfiguration)) {
         if (
-          JSON.stringify(value) !== JSON.stringify(resolvedConfig[key]) &&
+          JSON.stringify(value) !== JSON.stringify(resolvedValues[key]) &&
           !sources.siteConfig.find(s => s.property === key)
         ) {
-          sources.staticConfig.push({ property: key, original: resolvedConfig[key], override: value });
+          sources.staticConfig.push({ property: key, original: resolvedValues[key], override: value });
         }
       }
     }

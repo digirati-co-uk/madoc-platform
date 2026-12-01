@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Grouped contribution settings in site defaults and project configuration, clarified the draft controls, and showed template-locked contribution settings read-only. ([MAD-1618](https://digirati.atlassian.net/browse/MAD-1618))
+- Unified site and project settings in searchable panels with grouped contribution controls and read-only template locks. Specialist pages are available from the Settings menu. Project settings show which values differ from the site defaults and can restore inheritance field by field. ([MAD-1618](https://digirati.atlassian.net/browse/MAD-1618))
 - Refreshed System status with migration and restart selectors, grouped service cards and access to each process instance's logs.
 - Combined slow-request statistics across server instances and added route search, sorting and reporting-instance details.
 - Added a Clear all filters button to Typesense search. It keeps the search text and scope and resets pagination. ([MAD-1614](https://digirati.atlassian.net/browse/MAD-1614))

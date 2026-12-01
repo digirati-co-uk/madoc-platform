@@ -439,6 +439,8 @@ export const router = new TypedRouter({
   'create-delegated-task': [TypedRouter.POST, '/api/madoc/delegated', createDelegatedRequest],
 
   'update-site-configuration': [TypedRouter.POST, '/api/madoc/configuration', updateSiteConfiguration],
+  'get-settings-configuration': [TypedRouter.GET, '/api/madoc/configuration', updateSiteConfiguration],
+  'patch-settings-configuration': [TypedRouter.PATCH, '/api/madoc/configuration', updateSiteConfiguration],
   'get-model-configuration': [TypedRouter.GET, '/api/madoc/configuration/model', getModelConfiguration],
   'update-model-configuration': [TypedRouter.POST, '/api/madoc/configuration/model', updateModelConfiguration],
   'update-search-facet-configuration': [

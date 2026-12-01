@@ -13,6 +13,7 @@ interface ConfigurationImportExportProps<T extends object> {
   scope: ConfigurationScope;
   immutableFields?: readonly string[];
   onImport: (configuration: T) => void;
+  label?: string;
 }
 
 export function serialiseConfiguration(scope: ConfigurationScope, configuration: object): string {
@@ -47,6 +48,7 @@ export function ConfigurationImportExport<T extends object>({
   scope,
   immutableFields,
   onImport,
+  label = 'Config import/export',
 }: ConfigurationImportExportProps<T>) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string>();
@@ -103,7 +105,7 @@ export function ConfigurationImportExport<T extends object>({
           },
         ]}
       >
-        Config import/export
+        {label}
       </ButtonDropdown>
       <input
         ref={fileInput}

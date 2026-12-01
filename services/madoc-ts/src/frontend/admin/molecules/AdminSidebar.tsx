@@ -24,6 +24,7 @@ import {
   SiteSwitcherSiteName,
 } from '../components/AdminMenu';
 import { useSite, useUser } from '../../shared/hooks/use-site';
+import { isSettingsChildPage } from '../pages/settings/settings-children';
 import { HrefLink } from '../../shared/utility/href-link';
 
 export const AdminSidebar: React.FC = () => {
@@ -57,12 +58,14 @@ export const AdminSidebar: React.FC = () => {
       isProjects: pathname.startsWith('/projects'),
       isPageBlocks: pathname.startsWith('/page-blocks'),
       isSiteConfiguration:
+        pathname.startsWith('/settings') ||
+        isSettingsChildPage(pathname) ||
         pathname.startsWith('/configure') ||
         pathname.startsWith('/system') ||
         pathname.startsWith('/site') ||
         pathname.startsWith('/enrichment/search-indexing') ||
         pathname.startsWith('/enrichment/typesense-playground'),
-      isLocalisation: pathname.startsWith('/i18n'),
+      isLocalisation: pathname.startsWith('/i18n') && !isSettingsChildPage(pathname),
       isMedia: pathname.startsWith('/media'),
       isSiteGlobal: pathname.startsWith('/global'),
     };
@@ -181,115 +184,12 @@ export const AdminSidebar: React.FC = () => {
         </AdminMenuItemContainer>
 
         <AdminMenuItemContainer>
-          <AdminMenuItem
-            as={HrefLink}
-            href="/configure/site"
-            $active={isSiteConfiguration}
-            data-active={isSiteConfiguration}
-          >
+          <AdminMenuItem as={HrefLink} href="/settings" $active={isSiteConfiguration} data-active={isSiteConfiguration}>
             <AdminMenuItemIcon>
               <SiteConfigurationIcon data-current-color />
             </AdminMenuItemIcon>
-            <AdminMenuItemLabel>{t('Site configuration')}</AdminMenuItemLabel>
+            <AdminMenuItemLabel>{t('Settings')}</AdminMenuItemLabel>
           </AdminMenuItem>
-
-          <AdminMenuSubItemContainer $open={isSiteConfiguration} data-admin-submenu>
-            <AdminMenuSubItem
-              as={HrefLink}
-              href="/site/details"
-              aria-current={pathname === '/site/details' ? 'page' : undefined}
-            >
-              {t('Site details')}
-            </AdminMenuSubItem>
-            <AdminMenuSubItem
-              as={HrefLink}
-              href="/configure/site/system"
-              aria-current={pathname === '/configure/site/system' ? 'page' : undefined}
-            >
-              {t('Site general configuration')}
-            </AdminMenuSubItem>
-            <AdminMenuSubItem
-              as={HrefLink}
-              href="/configure/site/project"
-              aria-current={pathname === '/configure/site/project' ? 'page' : undefined}
-            >
-              {t('Site default project configuration')}
-            </AdminMenuSubItem>
-            <AdminMenuSubItem
-              as={HrefLink}
-              href="/configure/site/metadata"
-              aria-current={pathname === '/configure/site/metadata' ? 'page' : undefined}
-            >
-              {t('Site metadata display configuration')}
-            </AdminMenuSubItem>
-            <AdminMenuSubItem
-              as={HrefLink}
-              href="/enrichment/search-indexing"
-              aria-current={pathname === '/enrichment/search-indexing' ? 'page' : undefined}
-            >
-              {t('Site search indexing')}
-            </AdminMenuSubItem>
-            <AdminMenuSubItem
-              as={HrefLink}
-              href="/enrichment/typesense-playground"
-              aria-current={pathname === '/enrichment/typesense-playground' ? 'page' : undefined}
-            >
-              {t('Typesense playground')}
-            </AdminMenuSubItem>
-            {isGlobalAdmin ? (
-              <AdminMenuSubItem
-                as={HrefLink}
-                href="/system/themes"
-                aria-current={pathname === '/system/themes' ? 'page' : undefined}
-              >
-                {t('Themes')}
-              </AdminMenuSubItem>
-            ) : null}
-            <AdminMenuSubItem
-              as={HrefLink}
-              href="/configure/site/terms-and-conditions"
-              aria-current={pathname === '/configure/site/terms-and-conditions' ? 'page' : undefined}
-            >
-              {t('Site terms and conditions')}
-            </AdminMenuSubItem>
-            <AdminMenuSubItem
-              as={HrefLink}
-              href="/site/invitations"
-              aria-current={pathname === '/site/invitations' ? 'page' : undefined}
-            >
-              {t('User Invitations')}
-            </AdminMenuSubItem>
-            <AdminMenuSubItem
-              as={HrefLink}
-              href="/site/permissions"
-              aria-current={pathname === '/site/permissions' ? 'page' : undefined}
-            >
-              {t('Site permissions')}
-            </AdminMenuSubItem>
-            <AdminMenuSubItem
-              as={HrefLink}
-              href="/configure/site/terms"
-              aria-current={pathname === '/configure/site/terms' ? 'page' : undefined}
-            >
-              {t('External terms list')}
-            </AdminMenuSubItem>
-            <AdminMenuSubItem
-              as={HrefLink}
-              href="/site/annotation-styles"
-              aria-current={pathname === '/site/annotation-styles' ? 'page' : undefined}
-            >
-              {t('Annotation styles')}
-            </AdminMenuSubItem>
-            {isGlobalAdmin ? (
-              <AdminMenuSubItem
-                as={HrefLink}
-                href="/system/plugins"
-                aria-current={pathname === '/system/plugins' ? 'page' : undefined}
-              >
-                {t('Plugins')}
-              </AdminMenuSubItem>
-            ) : null}
-          </AdminMenuSubItemContainer>
         </AdminMenuItemContainer>
 
         {isGlobalAdmin ? (

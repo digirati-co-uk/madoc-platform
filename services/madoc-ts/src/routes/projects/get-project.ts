@@ -1,7 +1,6 @@
 // Returns a single project.
 import { api } from '../../gateway/api.server';
 import { RouteMiddleware } from '../../types/route-middleware';
-import { ProjectConfiguration } from '../../types/schemas/project-configuration';
 import { cachePromise, cachePromiseSWR } from '../../utility/cache-helper';
 import { castBool } from '../../utility/cast-bool';
 import { NotFound } from '../../utility/errors/not-found';
@@ -45,7 +44,7 @@ export const getProject: RouteMiddleware<{ id: string }> = async context => {
         }),
       1000 * 60 * 15 // 15 minutes.
     ),
-    userApi.getConfiguration<ProjectConfiguration>('madoc', [siteUrn, `urn:madoc:project:${project.id}`]),
+    userApi.getProjectConfiguration(project.id, siteUrn),
     cachePromiseSWR(
       `annotation-style:${project.id}`,
       () => context.annotationStyles.getProjectAnnotationStyle(project.id, siteId),
@@ -55,12 +54,7 @@ export const getProject: RouteMiddleware<{ id: string }> = async context => {
 
   const taskStatuses = taskStats.statuses || {};
 
-  let config;
-  if (projectConfiguration.config && projectConfiguration.config[0] && projectConfiguration.config[0].config_object) {
-    config = mergeProjectConfiguration(staticConfiguration, projectConfiguration.config[0].config_object);
-  } else {
-    config = staticConfiguration;
-  }
+  const config = mergeProjectConfiguration(staticConfiguration, projectConfiguration);
 
   const countManifests = config.shadow?.showCaptureModelOnManifest;
 

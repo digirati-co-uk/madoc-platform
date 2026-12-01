@@ -28,6 +28,10 @@ import { PageBlocks } from './pages/content/page-blocks/page-blocks';
 import { SiteProjectConfiguration } from './pages/content/project-configuration';
 import { SiteConfiguration } from './pages/content/site-configuration';
 import { SiteSystemConfiguration } from './pages/content/system-configuration';
+import { SettingsChildLayout, SettingsLayout } from './pages/settings/SettingsLayout';
+import { ProjectSettingsPage, SettingsPage } from './pages/settings/SettingsPage';
+import { ProjectSettingsLayout } from './pages/settings/ProjectSettingsLayout';
+import { isSettingsChildPage } from './pages/settings/settings-children';
 import { ChooseAnnotationStyle } from './pages/crowdsourcing/model-editor/choose-annotation-style';
 import { NewProjectFromTemplate } from './pages/crowdsourcing/projects/new-project-from-template';
 import { ProjectConfigurationOld } from './pages/crowdsourcing/projects/project-configuration-old';
@@ -123,7 +127,7 @@ import { ListTermConfigurations } from './pages/term-configurations/list-term-co
 import { ViewTermConfiguration } from './pages/term-configurations/view-term-configuration';
 import { CreateTerms } from './pages/site-terms/create-terms';
 
-export const routes: RouteObject[] = [
+const adminRoutes: RouteObject[] = [
   {
     path: '/',
     element: <Homepage />,
@@ -342,6 +346,14 @@ export const routes: RouteObject[] = [
         element: <ProjectConfiguration />,
       },
       {
+        path: '/projects/:id/settings',
+        element: <ProjectSettingsLayout />,
+        children: [
+          { index: true, element: <></> },
+          { path: '/projects/:id/settings/:pageId', element: <ProjectSettingsPage /> },
+        ],
+      },
+      {
         path: '/projects/:id/model',
         element: <ProjectModelEditor />,
         children: [
@@ -476,6 +488,14 @@ export const routes: RouteObject[] = [
     element: <ExportSite />,
   },
   // Config
+  {
+    path: '/settings',
+    element: <SettingsLayout />,
+    children: [
+      { index: true, element: <></> },
+      { path: '/settings/:pageId', element: <SettingsPage /> },
+    ],
+  },
   {
     path: '/configure/site',
     element: <SiteConfiguration />,
@@ -721,5 +741,13 @@ export const routes: RouteObject[] = [
         element: <UserResetPassword />,
       },
     ],
+  },
+];
+
+export const routes: RouteObject[] = [
+  ...adminRoutes.filter(route => !route.path || !isSettingsChildPage(route.path)),
+  {
+    element: <SettingsChildLayout />,
+    children: adminRoutes.filter(route => route.path && isSettingsChildPage(route.path)),
   },
 ];
