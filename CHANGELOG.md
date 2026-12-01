@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Refresh the signed-in view when returning to a tab after signing in or out elsewhere.
+- Reject stale sessions for missing or inactive users on admin pages and allow signing in again.
 - Let editors remove or restore the breadcrumbs and visible title independently on custom pages. ([MAD-1591](https://digirati.atlassian.net/browse/MAD-1591), [MAD-1558](https://digirati.atlassian.net/browse/MAD-1558))
 - Fixed project collection listings showing a single manifest as a collection. Collection administration also rejects manifest IDs. ([MAD-1604](https://digirati.atlassian.net/browse/MAD-1604))
 - Fixed navigation and reloads on later pages of manifest import history. ([MAD-1601](https://digirati.atlassian.net/browse/MAD-1601))
