@@ -24,7 +24,7 @@ import {
   SiteSwitcherSiteName,
 } from '../components/AdminMenu';
 import { useSite, useUser } from '../../shared/hooks/use-site';
-import { isSettingsChildPage } from '../pages/settings/settings-children';
+import { isSettingsChildPage, isSettingsChildPath, siteSettingsChildLinks } from '../pages/settings/settings-children';
 import { HrefLink } from '../../shared/utility/href-link';
 
 export const AdminSidebar: React.FC = () => {
@@ -36,6 +36,7 @@ export const AdminSidebar: React.FC = () => {
   const isGlobalAdmin = user?.role === 'global_admin';
 
   const pathname = location.pathname;
+  const settingsLinks = siteSettingsChildLinks.filter(link => isGlobalAdmin || !link.globalAdminOnly);
 
   const {
     isSiteConfiguration,
@@ -190,6 +191,28 @@ export const AdminSidebar: React.FC = () => {
             </AdminMenuItemIcon>
             <AdminMenuItemLabel>{t('Settings')}</AdminMenuItemLabel>
           </AdminMenuItem>
+          {isSiteConfiguration ? (
+            <AdminMenuSubItemContainer
+              $open
+              data-admin-submenu
+              style={{ maxHeight: `${settingsLinks.length * 3.4}em` }}
+            >
+              {settingsLinks.map(link => {
+                const active = isSettingsChildPath(pathname, link.href);
+                return (
+                  <AdminMenuSubItem
+                    key={link.href}
+                    as={HrefLink}
+                    href={link.href}
+                    $active={active}
+                    aria-current={active ? 'page' : undefined}
+                  >
+                    {t(link.menuLabel || link.label)}
+                  </AdminMenuSubItem>
+                );
+              })}
+            </AdminMenuSubItemContainer>
+          ) : null}
         </AdminMenuItemContainer>
 
         {isGlobalAdmin ? (

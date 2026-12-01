@@ -28,10 +28,9 @@ import { PageBlocks } from './pages/content/page-blocks/page-blocks';
 import { SiteProjectConfiguration } from './pages/content/project-configuration';
 import { SiteConfiguration } from './pages/content/site-configuration';
 import { SiteSystemConfiguration } from './pages/content/system-configuration';
-import { SettingsChildLayout, SettingsLayout } from './pages/settings/SettingsLayout';
+import { SettingsLayout } from './pages/settings/SettingsLayout';
 import { ProjectSettingsPage, SettingsPage } from './pages/settings/SettingsPage';
 import { ProjectSettingsLayout } from './pages/settings/ProjectSettingsLayout';
-import { isSettingsChildPage } from './pages/settings/settings-children';
 import { ChooseAnnotationStyle } from './pages/crowdsourcing/model-editor/choose-annotation-style';
 import { NewProjectFromTemplate } from './pages/crowdsourcing/projects/new-project-from-template';
 import { ProjectConfigurationOld } from './pages/crowdsourcing/projects/project-configuration-old';
@@ -127,7 +126,7 @@ import { ListTermConfigurations } from './pages/term-configurations/list-term-co
 import { ViewTermConfiguration } from './pages/term-configurations/view-term-configuration';
 import { CreateTerms } from './pages/site-terms/create-terms';
 
-const adminRoutes: RouteObject[] = [
+export const routes: RouteObject[] = [
   {
     path: '/',
     element: <Homepage />,
@@ -741,13 +740,5 @@ const adminRoutes: RouteObject[] = [
         element: <UserResetPassword />,
       },
     ],
-  },
-];
-
-export const routes: RouteObject[] = [
-  ...adminRoutes.filter(route => !route.path || !isSettingsChildPage(route.path)),
-  {
-    element: <SettingsChildLayout />,
-    children: adminRoutes.filter(route => route.path && isSettingsChildPage(route.path)),
   },
 ];

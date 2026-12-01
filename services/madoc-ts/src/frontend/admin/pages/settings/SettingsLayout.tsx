@@ -32,15 +32,3 @@ export function SettingsLayout() {
     </>
   );
 }
-
-/** Keep the settings navigation alongside existing management pages and their subroutes. */
-export function SettingsChildLayout() {
-  return (
-    <div className="flex flex-col gap-6 px-5 py-6 md:flex-row md:gap-8">
-      <SettingsNav pages={SETTINGS_PAGES} basePath="/settings" />
-      <div className="min-w-0 flex-1">
-        <Outlet />
-      </div>
-    </div>
-  );
-}
