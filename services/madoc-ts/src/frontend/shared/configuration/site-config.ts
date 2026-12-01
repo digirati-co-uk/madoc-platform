@@ -46,6 +46,11 @@ const DEFAULT_POLYGON_TOOL_FIELD = {
   ],
 } as const;
 
+const EARLY_MANIFEST_SUBMISSION_OPTION = {
+  label: 'Let contributors submit the whole manifest early (canvas annotation with manifest claims)',
+  value: 'allowEarlyManifestSubmission',
+};
+
 export function postProcessConfiguration(config: Partial<ProjectConfiguration>): ProjectConfiguration {
   if (config.revisionApprovalsRequired) {
     config.revisionApprovalsRequired = Number(config.revisionApprovalsRequired);
@@ -328,6 +333,7 @@ export const siteConfigurationModel: {
         label: 'Prevent contribution after submission',
         value: 'preventContributionAfterSubmission',
       },
+      EARLY_MANIFEST_SUBMISSION_OPTION,
       {
         label: 'Only one submission per user, per resource',
         value: 'preventMultipleUserSubmissionsPerResource',
@@ -872,6 +878,7 @@ const ASSIGNING_CANVAS_OPTIONS = [
 ];
 
 const SUBMISSION_OPTIONS = [
+  EARLY_MANIFEST_SUBMISSION_OPTION,
   {
     label: 'Disable preview popup (direct submit)',
     value: 'disablePreview',

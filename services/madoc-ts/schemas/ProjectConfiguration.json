@@ -316,6 +316,9 @@
                 "fixedTranscriptionBar": {
                   "type": "boolean"
                 },
+                "allowEarlyManifestSubmission": {
+                  "type": "boolean"
+                },
                 "preventContributionAfterRejection": {
                   "type": "boolean"
                 },

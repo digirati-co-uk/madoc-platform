@@ -1147,6 +1147,12 @@ export class ApiClient {
     );
   }
 
+  async submitManifestClaim(projectId: string | number, manifestId: string | number, taskId: string) {
+    return this.request<void>(`/api/madoc/projects/${projectId}/manifests/${manifestId}/claims/${taskId}/submit`, {
+      method: 'POST',
+    });
+  }
+
   async saveResourceClaim(projectId: string | number, taskId: string, body: { status: number; revisionId?: string }) {
     return this.request<{ claim: CrowdsourcingTask }>(`/api/madoc/projects/${projectId}/claim/${taskId}`, {
       method: 'POST',

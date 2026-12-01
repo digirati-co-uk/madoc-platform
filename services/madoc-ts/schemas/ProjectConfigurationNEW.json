@@ -401,6 +401,9 @@
         "submissionOptions": {
           "type": "object",
           "properties": {
+            "allowEarlyManifestSubmission": {
+              "type": "boolean"
+            },
             "showSaveForLaterAlongsideSubmit": {
               "type": "boolean"
             },

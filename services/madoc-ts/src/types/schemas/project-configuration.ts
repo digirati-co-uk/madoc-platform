@@ -79,6 +79,7 @@ export type ProjectConfiguration = TabularProjectConfigurationFields & {
 
   modelPageOptions?: TabularModelPageOptions & {
     fixedTranscriptionBar?: boolean;
+    allowEarlyManifestSubmission?: boolean;
     preventContributionAfterRejection?: boolean;
     preventContributionAfterSubmission?: boolean;
     preventMultipleUserSubmissionsPerResource?: boolean;
@@ -255,6 +256,7 @@ export type ProjectConfigurationNEW = TabularProjectConfigurationFields & {
 
   //new parent
   submissionOptions?: {
+    allowEarlyManifestSubmission?: boolean;
     showSaveForLaterAlongsideSubmit?: boolean;
     disablePreview?: boolean; //changed parent
     disableNextCanvas?: boolean; // changed parent
