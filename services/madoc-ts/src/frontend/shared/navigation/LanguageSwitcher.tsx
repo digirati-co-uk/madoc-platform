@@ -11,14 +11,14 @@ import {
   GlobalHeaderMenuList,
 } from './GlobalHeader';
 
-export const LanguageSwitcher: React.FC = () => {
+export function LanguageSwitcher() {
   const supported = useDetailedSupportLocales();
   const { i18n } = useTranslation();
   const { buttonProps, itemProps, isOpen, setIsOpen } = useDropdownMenu(supported.length, {
     disableFocusFirstItemOnClick: supported.length === 0,
   });
 
-  if (supported.length === 1) {
+  if (supported.length < 2) {
     return null;
   }
 
@@ -50,4 +50,4 @@ export const LanguageSwitcher: React.FC = () => {
       </GlobalHeaderMenuList>
     </GlobalHeaderMenuContainer>
   );
-};
+}

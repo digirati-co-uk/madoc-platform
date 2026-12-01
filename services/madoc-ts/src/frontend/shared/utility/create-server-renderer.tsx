@@ -347,6 +347,7 @@ export function createServerRenderer(
             user,
             locales: supportedLocales,
             defaultLocale: siteLocales.defaultLanguage || 'en',
+            language: i18next.language,
             navigationOptions: navigationOptions,
             contentLanguages,
             displayLanguages,
