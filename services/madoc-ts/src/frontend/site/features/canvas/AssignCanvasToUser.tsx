@@ -5,9 +5,11 @@ import { Button } from '../../../shared/navigation/Button';
 import { ModalButton } from '../../../shared/components/Modal';
 import { AutocompleteUser } from '../UserAutocomplete';
 import { useApi } from '../../../shared/hooks/use-api';
+import { useUserPermissions } from '../../../shared/hooks/use-site';
 import { useUserDetails } from '../../../shared/hooks/use-user-details';
 import { isReviewer } from '../../../shared/utility/user-roles';
 import { useProjectCanvasTasks } from '../../hooks/use-project-canvas-tasks';
+import { useReleaseCanvasClaim } from '../../hooks/use-release-canvas-claim';
 import { useRouteContext } from '../../hooks/use-route-context';
 import { AssignManifestToUser } from '../manifest/AssignManifestToUser';
 import { AssignTaskToUser } from './AssignUserToTask';
@@ -20,6 +22,8 @@ export const AssignCanvasToUser: React.FC = () => {
   const { data: projectTasks, refetch } = useProjectCanvasTasks();
   const { project } = useSiteConfiguration();
   const api = useApi();
+  const { isAdmin } = useUserPermissions();
+  const releaseCanvasClaim = useReleaseCanvasClaim();
 
   const canvasTask = projectTasks?.canvasTask;
   const details = useUserDetails();
@@ -57,9 +61,14 @@ export const AssignCanvasToUser: React.FC = () => {
             taskId={canvasTask.id}
             taskType="crowdsourcing-task"
             onAssignUser={async user => {
-              await assignUser(user);
+              await assignUser(user, { throwOnError: true });
               await refetch();
             }}
+            onUnassignUser={
+              isAdmin && canvasId
+                ? (taskId, userId) => releaseCanvasClaim({ projectId, canvasId, manifestId, taskId, userId })
+                : undefined
+            }
           />
         ) : (
           <PrepareCanvasCaptureModel />
