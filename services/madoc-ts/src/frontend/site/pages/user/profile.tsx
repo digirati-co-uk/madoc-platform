@@ -46,6 +46,11 @@ export const ProfilePage: React.FC = () => {
             <LoginActions>
               <FlexSpacer>
                 <HrefLink href={'/profile/password'}>{t('Change password')}</HrefLink>
+                {user.twoFactorNotice ? (
+                  <p className="mt-2">
+                    <a href={`/s/${encodeURIComponent(site.slug)}/security`}>{t('Two-factor authentication')}</a>
+                  </p>
+                ) : null}
               </FlexSpacer>
               <Button type="submit" $primary>
                 {t('Update profile')}

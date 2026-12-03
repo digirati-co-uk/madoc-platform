@@ -1,4 +1,5 @@
-import { errors } from 'jose';
+import { DEFAULT_TOKEN_REFRESH } from '../config';
+import { isCurrentTwoFactorSession, securityPath } from '../utility/two-factor-session';
 import { RouteMiddleware } from '../types/route-middleware';
 import { NotAuthorized } from '../utility/errors/not-authorized';
 import { NotFound } from '../utility/errors/not-found';
@@ -19,9 +20,7 @@ export const parseJwt: RouteMiddleware<{ slug?: string }> = async (context, next
           siteId: context.request.headers['x-madoc-site-id']
             ? Number(context.request.headers['x-madoc-site-id'])
             : undefined,
-          userName: context.request.headers['x-madoc-user-name']
-            ? context.request.headers['x-madoc-user-name']
-            : undefined,
+          userName: context.get('x-madoc-user-name') || undefined,
         }
       : undefined;
 
@@ -43,45 +42,50 @@ export const parseJwt: RouteMiddleware<{ slug?: string }> = async (context, next
     const cookie = context.cookies.get(`${cookieName}/${slug}`, { signed: process.env.NODE_ENV !== 'test' });
 
     if (cookie) {
-      try {
-        const token = await verifySignedToken(cookie);
-        const parsedToken = token ? parseJWT(token) : undefined;
-        if (parsedToken && parsedToken.scope.length) {
-          // Set the internal state to the JWT.
-          context.state.jwt = parsedToken;
-        } else {
-          const expiredToken = await verifySignedToken(cookie, true);
-          if (expiredToken) {
-            const { canRefresh, hasExpired, siteId, details } = await context.siteManager.refreshExpiredToken(
-              expiredToken.token,
-              refreshWindow
-            );
-
-            if (hasExpired && canRefresh && details) {
-              const { lastToken, cookiesToAdd } = await getJwtCookies(
-                context,
-                { ...details.user, sites: details.sites },
-                siteId
-              );
-              for (const newCookie of cookiesToAdd) {
-                context.cookies.set(newCookie.name, newCookie.value, newCookie.options);
-              }
-              if (lastToken) {
-                const refreshedToken = await verifySignedToken(lastToken);
-                context.state.jwt = refreshedToken ? parseJWT(refreshedToken) : undefined;
-              }
-              return next();
-            }
+      const token = await verifySignedToken(cookie);
+      const parsed = token && parseJWT(token);
+      if (token && parsed?.scope.length && (await isCurrentTwoFactorSession(context.connection, token))) {
+        if (parsed.twoFactor?.restricted) {
+          const path = securityPath(slug);
+          const accountPath = context.path === path || context.path === `${path}/challenge`;
+          if (!accountPath && context.path !== `/s/${encodeURIComponent(slug)}/logout`) {
+            if (context.method !== 'GET' && context.method !== 'HEAD') throw new NotFound();
+            context.redirect(path);
+            return;
           }
-          // Otherwise UN-set the cookie.
-          context.cookies.set(cookieName, '', { signed: true });
         }
-      } catch (e) {
-        // Rethrow expired tokens.
-        if (e instanceof errors.JWTExpired) {
-          throw e;
+        context.state.jwt = parsed;
+        return next();
+      }
+
+      const expiredToken = !token && (await verifySignedToken(cookie, true));
+      if (expiredToken) {
+        const refreshed = await context.siteManager
+          .refreshExpiredToken(expiredToken.token, refreshWindow)
+          .catch(error => {
+            if (!(error instanceof NotFound)) throw error;
+          });
+        if (refreshed?.hasExpired && refreshed.canRefresh && refreshed.details) {
+          const { lastToken, cookiesToAdd } = await getJwtCookies(
+            context,
+            { ...refreshed.details.user, sites: refreshed.details.sites },
+            refreshed.siteId
+          );
+          for (const newCookie of cookiesToAdd) {
+            context.cookies.set(newCookie.name, newCookie.value, newCookie.options);
+          }
+          const token = lastToken && (await verifySignedToken(lastToken));
+          if (token) context.state.jwt = parseJWT(token);
+          return next();
         }
       }
+
+      context.cookies.set(`${cookieName}/${slug}`, '', {
+        signed: true,
+        path: `/s/${slug}`,
+        expires: new Date(0),
+        overwrite: true,
+      });
       return next();
     }
   }
@@ -90,28 +94,14 @@ export const parseJwt: RouteMiddleware<{ slug?: string }> = async (context, next
     return next();
   }
 
-  try {
-    // If there is no slug, then a JWT is always required, BUT it is always verified by the Gateway. We will verify
-    // it anyway.
-    const jwt = getToken(context);
-    if (jwt) {
-      const token = await verifySignedToken(jwt);
-      if (token) {
-        context.state.jwt = parseJWT(token, asUser);
-        context.state.user = context.state.jwt?.user;
-
-        await errorHandler(context, next); // only here.
-
-        return;
-      }
-    }
-  } catch (e) {
-    if (e instanceof errors.JWTExpired) {
-      // @todo refresh?
-      throw e;
-    }
-
-    throw new NotFound();
+  // The gateway validates bearer tokens first. Check again here for direct requests and revocations.
+  const jwt = getToken(context);
+  const token = jwt && (await verifySignedToken(jwt));
+  if (token && !token.payload.two_factor?.restricted && (await isCurrentTwoFactorSession(context.connection, token))) {
+    context.state.jwt = parseJWT(token, asUser);
+    context.state.user = context.state.jwt?.user;
+    await errorHandler(context, next);
+    return;
   }
 
   if (!slug) {

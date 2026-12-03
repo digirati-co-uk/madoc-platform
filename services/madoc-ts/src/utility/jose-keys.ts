@@ -1,8 +1,8 @@
-import { importPKCS8, importSPKI, KeyLike } from 'jose';
+import { importPKCS8, importSPKI } from 'jose';
 import { getPem, getPublicPem } from './get-pem';
 
-let privateKeyPromise: Promise<KeyLike> | null = null;
-let publicKeyPromise: Promise<KeyLike> | null = null;
+let privateKeyPromise: ReturnType<typeof importPKCS8> | null = null;
+let publicKeyPromise: ReturnType<typeof importSPKI> | null = null;
 
 export function getPrivateKey() {
   if (!privateKeyPromise) {

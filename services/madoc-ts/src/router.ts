@@ -332,6 +332,7 @@ import { accountEntryRedirect } from './routes/user/account-entry-redirect';
 import { forgotPassword } from './routes/user/forgot-password';
 import { getSiteUser } from './routes/user/get-site-user';
 import { loginPage } from './routes/user/login';
+import { twoFactorChallengePage, twoFactorSecurityPage } from './routes/user/two-factor-page';
 import { loginRefresh } from './routes/user/login-refresh';
 import { logout } from './routes/user/logout';
 import {
@@ -926,6 +927,10 @@ export const router = new TypedRouter({
     { isPublic: true },
   ],
   'post-login': [TypedRouter.POST, '/s/:slug/login', loginPage],
+  'get-two-factor-security': [TypedRouter.GET, '/s/:slug/security', [parseJwt, twoFactorSecurityPage], { isPublic: true }],
+  'post-two-factor-security': [TypedRouter.POST, '/s/:slug/security', twoFactorSecurityPage],
+  'get-two-factor-challenge': [TypedRouter.GET, '/s/:slug/security/challenge', twoFactorChallengePage, { isPublic: true }],
+  'post-two-factor-challenge': [TypedRouter.POST, '/s/:slug/security/challenge', twoFactorChallengePage],
   'get-register': [
     TypedRouter.GET,
     '/s/:slug/register',

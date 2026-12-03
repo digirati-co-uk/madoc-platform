@@ -1,12 +1,14 @@
-import { compactVerify, errors, jwtVerify, type JWTHeaderParameters, type JWTPayload, type KeyLike } from 'jose';
+import type { TwoFactorSession } from '../types/two-factor';
+import { compactVerify, errors, jwtVerify, type JWTHeaderParameters, type JWTPayload } from 'jose';
 import { getPublicKey } from './jose-keys';
 
 export type TokenReturn = {
   token: string;
-  key: KeyLike;
+  key: Awaited<ReturnType<typeof getPublicKey>>;
   header: JWTHeaderParameters;
   payload: JWTPayload & {
     service?: boolean;
+    two_factor?: TwoFactorSession;
     scope?: string;
     iss_name?: string;
     name?: string;

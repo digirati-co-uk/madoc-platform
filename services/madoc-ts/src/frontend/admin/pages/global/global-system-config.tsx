@@ -6,6 +6,7 @@ import { SuccessMessage } from '../../../shared/callouts/SuccessMessage';
 import { EditShorthandCaptureModel } from '../../../shared/capture-models/EditorShorthandCaptureModel';
 import { globalSystemConfigModel } from '../../../shared/configuration/global-config';
 import { useApi } from '../../../shared/hooks/use-api';
+import { useSite, useUser } from '../../../shared/hooks/use-site';
 import { useData } from '../../../shared/hooks/use-data';
 import { serverRendererFor } from '../../../shared/plugins/external/server-renderer-for';
 import { AdminHeader } from '../../molecules/AdminHeader';
@@ -15,6 +16,8 @@ import { ConfigurationImportExport } from '../../components/ConfigurationImportE
 export const GlobalSystemConfig: React.FC = () => {
   const { data, refetch, updatedAt } = useData(GlobalSystemConfig);
   const api = useApi();
+  const site = useSite();
+  const user = useUser();
   const { t } = useTranslation();
   const { systemConfig, allSites } = (data || {}) as { allSites: Site[]; systemConfig: SystemConfig };
   const [importedConfig, setImportedConfig] = useState<SystemConfig>();
@@ -53,6 +56,11 @@ export const GlobalSystemConfig: React.FC = () => {
       <WidePage>
         <div style={{ maxWidth: 600 }}>
           {updateSystemConfigStatus.isSuccess ? <SuccessMessage>Config updated</SuccessMessage> : null}
+          {user?.twoFactorNotice ? (
+            <p className="mb-4">
+              <a href={`/s/${encodeURIComponent(site.slug)}/security`}>{t('Manage two-factor authentication')}</a>
+            </p>
+          ) : null}
           <ConfigurationImportExport
             key={updatedAt}
             configuration={configuration}

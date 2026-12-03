@@ -1,3 +1,4 @@
+import type { TwoFactorNotice } from '../../types/two-factor';
 import { InternationalString } from '@iiif/presentation-3';
 import { BaseTask } from '../../gateway/tasks/base-task';
 
@@ -151,6 +152,7 @@ export type SiteUser = {
 };
 
 export type CurrentUserWithScope = SiteUser & {
+  twoFactorNotice?: TwoFactorNotice;
   scope: string[];
   preferences: UserPreferences;
   information: UserInformation;

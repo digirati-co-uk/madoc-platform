@@ -1,3 +1,4 @@
+import { factorStatus } from '../../repository/two-factor-repository';
 import { RouteMiddleware } from '../../types/route-middleware';
 import { createSignedToken } from '../../utility/create-signed-token';
 import { NotAuthorized } from '../../utility/errors/not-authorized';
@@ -19,6 +20,9 @@ export const authenticateApi: RouteMiddleware<{ slug: string }, ApiAuthenticatio
     // @todo we could also delete these tokens?
     throw new NotAuthorized();
   }
+
+  const status = await factorStatus(context.connection, user.id);
+  if (!status || status.generation || (status.eligible && status.required)) throw new NotAuthorized();
 
   const site = await context.siteManager.getSiteById(stored.site_id);
   const token = await createSignedToken({

@@ -2,9 +2,20 @@
 import { createServer, RequestListener, ServerResponse } from 'http';
 import { verifySignedToken } from './utility/verify-signed-token';
 import { waitForRSA } from './utility/rsa-key-pair';
+import { config } from './config';
+import { createPostgresPool } from './database/create-postgres-pool';
+import { isCurrentTwoFactorSession } from './utility/two-factor-session';
 
 const host = '0.0.0.0';
 const port = 3001;
+const pool = createPostgresPool(
+  typeof config.postgres === 'string'
+    ? config.postgres
+    : {
+        ...config.postgres,
+        postgres_pool_size: 4,
+      }
+);
 
 function errorResponse(res: ServerResponse) {
   res.writeHead(401, {
@@ -42,10 +53,12 @@ const requestListener: RequestListener = (req, res) => {
 
     const verified = await verifySignedToken(token);
 
-    if (!verified) {
+    if (!verified || verified.payload.two_factor?.restricted || !(await isCurrentTwoFactorSession(pool, verified))) {
       return errorResponse(res);
     }
 
+    // A human authorization can be revoked by enrolment, recovery, or factor removal.
+    if (!verified.payload.service) res.setHeader('Cache-Control', 'no-store');
     res.writeHead(200);
     res.end();
   })().catch(() => errorResponse(res));

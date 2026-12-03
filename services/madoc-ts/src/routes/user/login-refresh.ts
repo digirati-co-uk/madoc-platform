@@ -1,24 +1,32 @@
+import { factorStatus } from '../../repository/two-factor-repository';
+import { safeAccountRedirect, securityPath } from '../../utility/two-factor-session';
 import { UserSite } from '../../extensions/site-manager/types';
 import { RouteMiddleware } from '../../types/route-middleware';
 import { getJwtCookies } from '../../utility/get-jwt-cookies';
 
 export const loginRefresh: RouteMiddleware = async context => {
-  if (context.query.redirect && !context.query.redirect.startsWith('/')) {
-    context.query.redirect = '';
+  const landing = `/s/${context.params.slug}`;
+  const next = safeAccountRedirect(context.query.redirect, landing);
+  const jwt = context.state.jwt;
+  if (!jwt?.user.id || jwt.user.service) {
+    context.redirect(`${landing}/login?redirect=${encodeURIComponent(next)}`);
+    return;
   }
 
-  // If we don't have a JWT, then redirect.
-  if (!context.state.jwt || !context.state.jwt.user.id) {
-    if (context.query.redirect === `/s/${context.params.slug}/login`) {
-      context.query.redirect = `/s/${context.params.slug}`;
-    }
-    context.response.redirect(`/s/${context.params.slug}/login?redirect=${context.query.redirect}`);
+  const factor = await factorStatus(context.connection, jwt.user.id);
+  if (
+    !factor ||
+    jwt.twoFactor?.restricted ||
+    (factor.version && !jwt.twoFactor?.factorVersion) ||
+    (factor.eligible && factor.required && !jwt.twoFactor?.factorVersion)
+  ) {
+    context.redirect(securityPath(context.params.slug));
     return;
   }
 
   const siteCookies = context.cookies.get('madoc-sites') || '';
   const sites = siteCookies.split(',');
-  const userResp = await context.siteManager.getUserAndSites(context.state.jwt.user.id);
+  const userResp = await context.siteManager.getUserAndSites(jwt.user.id);
 
   if (!userResp) {
     context.response.redirect(`/s/${context.params.slug}/login`);
@@ -39,6 +47,7 @@ export const loginRefresh: RouteMiddleware = async context => {
       name: userResp.user.name,
       role: userResp.user.role,
       sites: missingSites,
+      twoFactor: jwt.twoFactor,
     });
 
     for (const cookie of cookiesToAdd) {
@@ -52,5 +61,5 @@ export const loginRefresh: RouteMiddleware = async context => {
     });
   }
 
-  context.response.redirect(context.query.redirect || `/s/${context.params.slug}`);
+  context.redirect(next);
 };

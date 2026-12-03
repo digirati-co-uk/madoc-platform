@@ -76,6 +76,7 @@ services:
       - REDIS_HOST=gateway-redis
       - API_GATEWAY=http://gateway:8080
       - GATEWAY_HOST=${GATEWAY_HOST}
+      - MADOC_TWO_FACTOR_KEY
       - STORAGE_FILE_DIRECTORY=/home/node/app/files
       - MADOC_INSTALLATION_CODE=${MADOC_INSTALLATION_CODE}
       - MIGRATE=true

@@ -1,3 +1,4 @@
+import { TwoFactorBanner } from '../../../shared/components/TwoFactorBanner';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet';
 import { useTranslation } from 'react-i18next';
@@ -92,6 +93,7 @@ export const RootLoader: UniversalComponent<RootLoaderType> = createUniversalCom
         {userBarAbove ? <UserBar user={user} /> : null}
         {themeHeader ? <RenderFragment fragment={themeHeader} /> : null}
         {!userBarAbove ? <UserBar user={user} /> : null}
+        <TwoFactorBanner />
         <GlobalSiteHeader menu={<GlobalSiteNavigation />} />
         <SiteContainerBackground>
           <SiteContainer className={siteTheme?.classNames?.main} lang={i18n.language} dir={viewingDirection}>

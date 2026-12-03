@@ -1,3 +1,5 @@
+import { factorStatus } from './two-factor-repository';
+import { twoFactorConfigured } from '../utility/two-factor-crypto';
 import cache from 'memory-cache';
 import { DatabasePoolConnectionType, DatabaseTransactionConnectionType, NotFoundError, sql } from 'slonik';
 import { v4 } from 'uuid';
@@ -1449,7 +1451,15 @@ export class SiteUserRepository extends BaseRepository {
         termsStatus.hasAccepted = true;
       }
 
+      const factor = await factorStatus(this.connection, jwt.user.id);
+      const twoFactorNotice = factor?.version
+        ? 'configured'
+        : factor?.eligible && (factor.required || twoFactorConfigured())
+          ? factor.required ? 'enrol' : 'available'
+          : undefined;
+
       return {
+        twoFactorNotice,
         name: user.name,
         id: user.id,
         scope: jwt.scope,
@@ -1609,7 +1619,6 @@ export class SiteUserRepository extends BaseRepository {
     }
 
     const { payload } = response;
-
     const exp = (payload.exp ?? Number.POSITIVE_INFINITY) * 1000;
     const time = new Date().getTime();
     const allowedTime = exp + refreshWindow * 1000;
@@ -1622,6 +1631,11 @@ export class SiteUserRepository extends BaseRepository {
 
     if (!canRefresh) {
       return { canRefresh: false, hasExpired: true, siteId: userDetails.site.id, details: null } as const;
+    }
+
+    const status = await factorStatus(this.connection, userDetails.user.id);
+    if (!status || payload.two_factor || status.generation || (status.eligible && status.required)) {
+      throw new NotFound();
     }
 
     return {
