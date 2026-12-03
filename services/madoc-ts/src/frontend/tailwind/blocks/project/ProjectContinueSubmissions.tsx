@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { blockEditorFor } from '../../../../extensions/page-blocks/block-editor-for';
 import { useRecentUserTasks } from '../../../shared/hooks/use-recent-user-tasks';
 import { ContinueSubmission } from '../../components/ContinueSubmission';
+import { ReleaseCanvasClaim } from '../../components/ReleaseCanvasClaim';
 import { GridButton } from '../../../shared/layout/Grid';
 import { HrefLink } from '../../../shared/utility/href-link';
 import React from 'react';
@@ -32,11 +33,14 @@ export function ProjectContinueSubmissions(props: ProjectContinueSubmissionsProp
     <div className="my-5">
       <h3 className="text-xl font-semibold mb-4">{t('Continue where you left off!')}</h3>
       <div className="grid grid-cols-2 gap-4">
-        {recentTasks.map((task, idx) =>
+        {recentTasks.map(({ task, next }) =>
           !props.horizontal ? (
-            <ContinueSubmission key={idx} task={task.task} next={task.next} />
+            <ContinueSubmission key={task.id} task={task} next={next} />
           ) : (
-            <ContinueTaskDisplay task={task.task} next={task.next} manifestModel={showCaptureModelOnManifest} />
+            <div key={task.id} className="w-fit">
+              <ContinueTaskDisplay task={task} next={next} manifestModel={showCaptureModelOnManifest} />
+              <ReleaseCanvasClaim task={task} next={next} />
+            </div>
           )
         )}
         <GridButton

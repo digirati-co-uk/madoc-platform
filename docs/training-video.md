@@ -5,9 +5,9 @@ A project can offer a training video on its help page, open it from a header but
 ## Set up a video
 
 1. Create a help page using the page editor and add **Training video (main project video)** to its body. Set the video link, title and introduction. YouTube and Vimeo page links, embed URLs, and direct MP4, WebM, Ogg or M4V files are supported. The provider must allow embedding.
-2. In the project's **Configuration → Interface**, set **Training video help page** to that page's path, for example `/help/my-project`.
+2. In the project's **Settings → Contributions → Training video**, set **Training video help page** to that page's path, for example `/help/my-project`.
 3. Enable **Show the training video on the contribution page until the volunteer marks it as watched** to show the reminder. Leave it off to offer replay only.
-4. Optionally enable **Hide the training video button in the site header**. The video remains available on its help page.
+4. Optionally turn off **Show the training video button in the site header**. The video remains available on its help page.
 
 The default header includes the replay button. A customized header slot needs a **Training video button** block added explicitly; enable that block's **Header button** setting if it should respect the project setting. The same button can be placed in other slots with project context. Projects without a valid video link show no button or automatic reminder.
 

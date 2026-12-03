@@ -18,7 +18,7 @@ export interface TrainingVideoState {
   video?: TrainingVideoContent;
   isLoggedIn: boolean;
   isWatched: boolean;
-  isWatchedLoading: boolean;
+  hasWatchedStatus: boolean;
   showOnContributionPage: boolean;
   hideHeaderButton: boolean;
   markWatched: () => Promise<void>;
@@ -66,7 +66,7 @@ export function useTrainingVideo(projectSlug: string | undefined): TrainingVideo
     return resolveTrainingVideoSource(content?.link) ? content : undefined;
   }, [pageResponse, i18n.language]);
 
-  const { data: watched, isLoading: isWatchedLoading } = useQuery(watchedKey, () => api.getTrainingVideoWatched(), {
+  const { data: watched } = useQuery(watchedKey, () => api.getTrainingVideoWatched(), {
     enabled: !isServer && !!user && !!video,
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
@@ -86,7 +86,7 @@ export function useTrainingVideo(projectSlug: string | undefined): TrainingVideo
     video,
     isLoggedIn: !!user,
     isWatched: !!(projectId && watched?.watched[String(projectId)]),
-    isWatchedLoading: !!user && !!video && isWatchedLoading,
+    hasWatchedStatus: watched !== undefined,
     showOnContributionPage: !!options.showOnContributionPage,
     hideHeaderButton: !!options.hideHeaderButton,
     markWatched: async () => {

@@ -25,11 +25,11 @@ function ContributionPrompt() {
   const state = useTrainingVideo(projectSlug);
   const [checked, setChecked] = useState(false);
   const [open, setOpen] = useState(false);
-  const { projectId, video, isLoggedIn, isWatched, isWatchedLoading, showOnContributionPage } = state;
+  const { projectId, video, isLoggedIn, isWatched, hasWatchedStatus, showOnContributionPage } = state;
 
   // Decide once per page, after the project, video and watched flag have loaded.
   useEffect(() => {
-    if (checked || !projectId || !video || isWatchedLoading) {
+    if (checked || !projectId || !video || !hasWatchedStatus) {
       return;
     }
     setChecked(true);
@@ -43,7 +43,7 @@ function ContributionPrompt() {
         now: Date.now(),
       })
     );
-  }, [checked, isLoggedIn, isWatched, isWatchedLoading, projectId, showOnContributionPage, site.slug, video]);
+  }, [checked, isLoggedIn, isWatched, hasWatchedStatus, projectId, showOnContributionPage, site.slug, video]);
 
   return <TrainingVideoDialog state={state} open={open} withTracking onClose={() => setOpen(false)} />;
 }

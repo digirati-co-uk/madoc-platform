@@ -7,19 +7,27 @@ import { userWithScope } from '../../utility/user-with-scope';
 import { renderStaticDocument } from './render-static-document';
 
 export const adminFrontend: RouteMiddleware = async context => {
+  const { cachedApi, site } = context.state;
+  const redirectToSite = () => {
+    context.response.status = 307;
+    context.response.redirect(`/s/${context.params.slug}`);
+  };
+
   try {
     userWithScope(context, ['site.admin']);
-  } catch (e) {
-    if (e instanceof NotFound) {
-      context.response.status = 307;
-      context.response.redirect(`/s/${context.params.slug}`);
-      return;
-    }
+  } catch (error) {
+    if (!(error instanceof NotFound)) throw error;
+    redirectToSite();
+    return;
+  }
+
+  const user = await context.siteManager.getUserFromJwt(site.id, context.state.jwt);
+  if (!user) {
+    redirectToSite();
+    return;
   }
 
   const systemConfig = context.siteManager.getSystemConfig();
-  const { cachedApi, site } = context.state;
-  const user = context.siteManager.getUserFromJwt(site.id, context.state.jwt);
   const siteLocales = await cachedApi(`locales`, 3000, api => api.getSiteLocales());
   const lng = context.cookies.get('i18next');
   const [, i18nInstance] = await createBackend(lng || siteLocales.defaultLanguage || 'en', site.id);
@@ -38,7 +46,7 @@ export const adminFrontend: RouteMiddleware = async context => {
       siteSlug: context.params.slug,
       pluginManager: context.pluginManager,
       plugins: context.pluginManager.listPlugins(site.id),
-      user: await user,
+      user,
       systemConfig: await systemConfig,
     });
 
@@ -69,6 +77,7 @@ export const adminFrontend: RouteMiddleware = async context => {
           <meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
           <meta http-equiv="X-UA-Compatible" content="ie=edge">
           <!--ssr-head-->
+          <link rel="stylesheet" href="${viteProtocol}://${hostname}:3088/src/frontend/admin/index.css" />
           <script type="module">
             import RefreshRuntime from '${viteProtocol}://${hostname}:3088/@react-refresh'
             RefreshRuntime.injectIntoGlobalHook(window)

@@ -68,4 +68,22 @@ describe('projectCsvSimpleExport', () => {
     const csv = files?.[0].content.value || '';
     expect(csv).toContain('row-1');
   });
+
+  test('includes columns that first appear on later documents and keeps their source order', async () => {
+    const files = await projectCsvSimpleExport.exportData(
+      { id: 1, type: 'project' },
+      createExportOptions(
+        [
+          { doc_id: '2', model_id: 'model-1', key: 'name', value: 'Alice', id: 'a', target: [] },
+          { doc_id: '1', model_id: 'model-1', key: 'note', value: 'Later field', id: 'b', target: [] },
+        ],
+        {}
+      )
+    );
+    expect(files?.[0].content.value.trim().split('\n')).toEqual([
+      'model_id,doc_id,name,note',
+      'model-1,2,Alice,',
+      'model-1,1,,Later field',
+    ]);
+  });
 });

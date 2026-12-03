@@ -9,6 +9,7 @@ import { updateRevisionInDocument } from '../../../src/capture-model-server/serv
 import { createRevisionStore } from '../../../src/frontend/shared/capture-models/editor/stores/revisions/revisions-store';
 import { registerField } from '../../../src/frontend/shared/capture-models/plugin-api/global-store';
 import { CaptureModel } from '../../../src/frontend/shared/capture-models/types/capture-model';
+import { BaseField } from '../../../src/frontend/shared/capture-models/types/field-types';
 import { StructureType } from '../../../src/frontend/shared/capture-models/types/utility';
 
 registerField({
@@ -517,6 +518,50 @@ describe('Revision store', () => {
       expect(store.getState().selector.availableSelectors).toHaveLength(3);
       expect(store.getState().selector.availableSelectors.map(e => e.id)).not.toContain(newTextSelector);
       expect(store.getState().selector.availableSelectors.map(e => e.id)).not.toContain(newLineSelector);
+    });
+
+    test('removing the last inline entity clears its nested values and regions before it can be added again', () => {
+      const store = createRevisionStore({
+        captureModel: models()[8],
+        initialRevision: 'c8bb939a-7a76-4b15-9f77-81375519128c',
+      });
+      const actions = store.getActions();
+      const getLines = () => {
+        const document = store.getState().currentRevision?.document;
+        const paragraph = document?.properties.paragraph?.[0] as CaptureModel['document'];
+        return paragraph.properties.lines as CaptureModel['document'][];
+      };
+      const [line] = getLines();
+      const lineSelector = line.selector!;
+      const text = line.properties.text[0] as BaseField;
+      const path: [string, string][] = [
+        ['paragraph', '159621fb-4f93-4cd7-a394-5a1141fc1091'],
+        ['lines', line.id],
+      ];
+
+      actions.updateFieldValue({ path: [...path, ['text', text.id]], value: 'Draft transcription' });
+      actions.chooseSelector({ selectorId: lineSelector.id });
+      actions.updateSelectorPreview({ selectorId: lineSelector.id, preview: 'previous-image.jpg' });
+
+      actions.removeInstance({ path, replacementEntityId: 'blank-line' });
+      actions.updateFieldValue({ path: [...path, ['text', text.id]], value: 'Debounced edit of the removed line' });
+
+      expect(getLines()).toEqual([
+        expect.objectContaining({
+          id: 'blank-line',
+          selector: expect.objectContaining({ state: null }),
+          properties: {
+            text: [expect.objectContaining({ value: '', selector: expect.objectContaining({ state: null }) })],
+          },
+        }),
+      ]);
+      const replacement = getLines()[0];
+      const { selector } = store.getState();
+      expect(selector.currentSelectorId).toBeNull();
+      expect(selector.selectorPreviewData[lineSelector.id]).toBeUndefined();
+      expect(selector.selectorPaths[lineSelector.id]).toBeUndefined();
+      expect(selector.selectorPaths[text.selector!.id]).toBeUndefined();
+      expect(selector.selectorPaths[replacement.selector!.id]).toEqual([path[0], ['lines', 'blank-line']]);
     });
 
     test('removing field instance', () => {

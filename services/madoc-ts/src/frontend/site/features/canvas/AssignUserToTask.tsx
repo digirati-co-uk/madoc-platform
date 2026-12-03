@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BaseTask } from '../../../../gateway/tasks/base-task';
+import { isDraftResourceClaim } from '../../../../utility/claim-utilities';
+import { parseUrn } from '../../../../utility/parse-urn';
 import { Button } from '../../../shared/navigation/Button';
 import { ErrorMessage } from '../../../shared/callouts/ErrorMessage';
 import { AutocompleteUser, UserAutocomplete } from '../UserAutocomplete';
@@ -12,12 +14,13 @@ type AssignCanvasToUserProps = {
   status?: number;
   taskType?: string;
   onAssignUser: (user: AutocompleteUser) => void | Promise<void>;
+  onUnassignUser?: (taskId: string, userId: number) => Promise<void>;
 };
 
-export const AssignTaskToUser: React.FC<AssignCanvasToUserProps> = props => {
+export function AssignTaskToUser({ taskId, status, taskType, onAssignUser, onUnassignUser }: AssignCanvasToUserProps) {
   const { t } = useTranslation();
   const { projectId } = useRouteContext();
-  const { data: task, refetch } = apiHooks.getTask(() => [props.taskId, { all: true, detail: true, assignee: true }]);
+  const { data: task, refetch } = apiHooks.getTask(() => [taskId, { all: true, detail: true, assignee: true }]);
   const [selectedUser, setSelectedUser] = useState<AutocompleteUser | undefined>();
   const [selectedError, setSelectedError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -26,12 +29,15 @@ export const AssignTaskToUser: React.FC<AssignCanvasToUserProps> = props => {
     if (!task || !task.subtasks) {
       return [];
     }
-    const users: { [id: string]: { id: string; name: string; tasks: BaseTask[] } } = {};
+    const users: Record<string, { id: string; name: string; tasks: NonNullable<BaseTask['subtasks']> }> = {};
     for (const subtask of task.subtasks) {
-      if (props.taskType && props.taskType !== subtask.type) {
+      if (taskType && taskType !== subtask.type) {
         continue;
       }
-      if (typeof props.status !== 'undefined' && subtask.status !== props.status) {
+      if (typeof status !== 'undefined' && subtask.status !== status) {
+        continue;
+      }
+      if (subtask.status === -1 && subtask.status_text === 'abandoned') {
         continue;
       }
       if (subtask.assignee) {
@@ -47,18 +53,17 @@ export const AssignTaskToUser: React.FC<AssignCanvasToUserProps> = props => {
       }
     }
     return Object.values(users);
-  }, [props.status, props.taskType, task]);
+  }, [status, taskType, task]);
 
-  // @todo these will be in the future.
-  // const unassignUserFromTask = () => {};
-  // const assignUserToExistingTask = () => {};
-  const assignUserToNewTask = async () => {
-    // User + task.
-    if (selectedUser) {
-      setIsLoading(true);
-      await props.onAssignUser(selectedUser);
+  const updateAssignment = async (update: () => void | Promise<void>, errorMessage: string) => {
+    setSelectedError('');
+    setIsLoading(true);
+    try {
+      await update();
       await refetch();
-      setSelectedUser(undefined);
+    } catch (err) {
+      setSelectedError(errorMessage);
+    } finally {
       setIsLoading(false);
     }
   };
@@ -74,9 +79,28 @@ export const AssignTaskToUser: React.FC<AssignCanvasToUserProps> = props => {
           <h4>{t('Currently assigned')}</h4>
           <ul>
             {assignees.map(assignee => {
+              const draft = assignee.tasks.find(isDraftResourceClaim);
+              const user = parseUrn(assignee.id);
               return (
-                <li key={assignee.id}>
+                <li key={assignee.id} className="flex items-center gap-3">
                   <strong>{assignee.name}</strong>
+                  {onUnassignUser && draft && user?.type === 'user' ? (
+                    <button
+                      type="button"
+                      className="text-sm text-[var(--madoc-accent-link)] underline disabled:opacity-50"
+                      disabled={isLoading}
+                      onClick={() => {
+                        if (window.confirm(t('Unassign this canvas so someone else can work on it?'))) {
+                          void updateAssignment(
+                            () => onUnassignUser(draft.id, user.id),
+                            t('Could not unassign this canvas.')
+                          );
+                        }
+                      }}
+                    >
+                      {t('Unassign')}
+                    </button>
+                  ) : null}
                 </li>
               );
             })}
@@ -106,11 +130,22 @@ export const AssignTaskToUser: React.FC<AssignCanvasToUserProps> = props => {
               }}
             />
           </div>
-          <Button $primary disabled={!selectedUser || isLoading} onClick={assignUserToNewTask}>
+          <Button
+            $primary
+            disabled={!selectedUser || isLoading}
+            onClick={() => {
+              if (selectedUser) {
+                void updateAssignment(async () => {
+                  await onAssignUser(selectedUser);
+                  setSelectedUser(undefined);
+                }, t('Could not assign this user.'));
+              }
+            }}
+          >
             {t('Assign user')}
           </Button>
         </div>
       </div>
     </div>
   );
-};
+}

@@ -120,3 +120,50 @@ export const Card = () => (
     <ProjectExportSnippet task={exampleTask as any} onDownload={() => void 0} />
   </div>
 );
+
+function runTask(exportRun: Record<string, unknown>, status = 2) {
+  return {
+    ...exampleTask,
+    status,
+    status_text: 'Exporting',
+    state: { exportRun },
+    parameters: [{ ...exampleTask.parameters[0], standard: {}, runId: 'story-run' }, exampleTask.parameters[1]],
+  };
+}
+
+export const RunQueued = () => (
+  <ProjectExportSnippet
+    flex
+    task={runTask({ phase: 'queued', completed: 0, total: 0, failed: 0, artifactReady: false }, 0) as any}
+  />
+);
+
+export const RunExporting = () => (
+  <ProjectExportSnippet
+    flex
+    task={runTask({ phase: 'exporting', completed: 120, total: 480, failed: 3, artifactReady: false }) as any}
+  />
+);
+
+export const RunPartial = () => (
+  <ProjectExportSnippet
+    flex
+    apiDownload
+    task={runTask({ phase: 'partial', completed: 480, total: 480, failed: 12, artifactReady: true }, 3) as any}
+  />
+);
+
+export const RunFailed = () => (
+  <ProjectExportSnippet
+    flex
+    task={
+      {
+        ...runTask({ phase: 'failed', completed: 40, total: 480, failed: 0, artifactReady: false }, -1),
+        state: {
+          exportRun: { phase: 'failed', completed: 40, total: 480, failed: 0, artifactReady: false },
+          errorMessage: 'A project export resource disappeared before publication',
+        },
+      } as any
+    }
+  />
+);

@@ -1,5 +1,6 @@
 import { matchPath, useLocation } from 'react-router-dom';
 import { useRouteContext } from '../../hooks/use-route-context';
+import { isTrainingVideoContributionPath } from './training-video-rules';
 
 /**
  * The project for the current page. The site header renders above the project
@@ -11,8 +12,6 @@ export function useTrainingVideoProjectSlug(): string | undefined {
   return projectId || matchPath('/projects/:slug/*', pathname)?.params.slug || undefined;
 }
 
-/** Canvas and manifest contribution pages both end in /model. */
 export function useIsContributionPage(): boolean {
-  const { pathname } = useLocation();
-  return /\/manifests\/[^/]+(\/c\/[^/]+)?\/model\/?$/.test(pathname);
+  return isTrainingVideoContributionPath(useLocation().pathname);
 }

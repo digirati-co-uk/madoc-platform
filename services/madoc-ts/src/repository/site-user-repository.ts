@@ -630,8 +630,12 @@ export class SiteUserRepository extends BaseRepository {
       update "user" set user_info = ${sql.json(info)} where id = ${userId}
     `,
 
+    // Keep the watched map from the current row when saving profile preferences read earlier.
     setUserPreferences: (userId: number, preferences: any) => sql`
-      update "user" set user_preferences = ${sql.json(preferences)} where id = ${userId}
+      update "user"
+      set user_preferences = coalesce(user_preferences, '{}'::jsonb)
+        || (${sql.json(preferences)}::jsonb - 'trainingVideo')
+      where id = ${userId}
     `,
 
     // ==============================
@@ -1630,7 +1634,7 @@ export class SiteUserRepository extends BaseRepository {
 
     const { payload } = response;
 
-    const exp = payload.exp * 1000;
+    const exp = (payload.exp ?? Number.POSITIVE_INFINITY) * 1000;
     const time = new Date().getTime();
     const allowedTime = exp + refreshWindow * 1000;
     const canRefresh = allowedTime - time > 0;

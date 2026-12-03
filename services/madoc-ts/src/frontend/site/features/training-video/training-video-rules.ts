@@ -30,6 +30,10 @@ export function shouldAutoOpenTrainingVideo(input: AutoOpenInput): boolean {
   return !isWatchLaterActive(input.watchLaterUntil, input.now);
 }
 
+export function isTrainingVideoContributionPath(pathname: string): boolean {
+  return /\/manifests\/[^/]+(?:\/model(?:\/[^/]+)?|\/c\/[^/]+\/model)\/?$/.test(pathname);
+}
+
 export function isWatchLaterActive(watchLaterUntil: number | undefined, now: number): boolean {
   return typeof watchLaterUntil === 'number' && watchLaterUntil > now;
 }

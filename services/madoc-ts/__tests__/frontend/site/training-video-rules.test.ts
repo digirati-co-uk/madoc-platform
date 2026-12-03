@@ -1,6 +1,7 @@
 /** @jest-environment node */
 import {
   findTrainingVideoBlock,
+  isTrainingVideoContributionPath,
   resolveTrainingVideoSource,
   shouldAutoOpenTrainingVideo,
   TRAINING_VIDEO_BLOCK_TYPE,
@@ -24,6 +25,15 @@ describe('shouldAutoOpenTrainingVideo', () => {
     expect(shouldAutoOpenTrainingVideo({ ...base, watchLaterUntil: 2000 })).toBe(false);
     expect(shouldAutoOpenTrainingVideo({ ...base, watchLaterUntil: 1000 })).toBe(true);
   });
+});
+
+test.each([
+  ['/projects/test/manifests/1/model', true],
+  ['/projects/test/manifests/1/c/2/model', true],
+  ['/projects/test/collections/3/manifests/1/model/2', true],
+  ['/projects/test/manifests/1/metadata/edit', false],
+])('recognises contribution routes at %s', (path, expected) => {
+  expect(isTrainingVideoContributionPath(path)).toBe(expected);
 });
 
 describe('findTrainingVideoBlock', () => {

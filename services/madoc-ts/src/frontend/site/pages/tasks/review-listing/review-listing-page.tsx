@@ -240,7 +240,7 @@ export function ReviewListingPage() {
           </Button>
 
           <Button onClick={() => setHideManifests(!hideManifests)}>
-            {hideManifests ? t('Hide manifests') : t('Show manifests')}
+            {hideManifests ? t('Show manifests') : t('Hide manifests')}
           </Button>
 
           {(status || assignee) && (

@@ -61,6 +61,8 @@ export class CrowdsourcingApi implements BaseExtension {
     target_type?: string;
     derived_from?: string;
     all_derivatives?: boolean;
+    page?: number;
+    _all?: boolean;
   }) {
     return this.api.request<CaptureModelSnippet[]>(
       `/api/madoc/crowdsourcing/model${query ? `?${stringify(query)}` : ''}`

@@ -4,21 +4,43 @@ import { CrowdsourcingCollectionTask } from '../gateway/tasks/crowdsourcing-coll
 import { CrowdsourcingManifestTask } from '../gateway/tasks/crowdsourcing-manifest-task';
 import { CrowdsourcingTask } from '../gateway/tasks/crowdsourcing-task';
 import { ProjectFull } from '../types/project-full';
+import { RESOURCE_STATUS_IN_PROGRESS, RESOURCE_STATUS_SUBMITTED } from './resource-status';
 
 export function resourceTaskCountsAsContribution(task: BaseTask) {
   return task.type === 'crowdsourcing-task' && task.status !== -1;
 }
+
+export function isContributionInReview(task: BaseTask) {
+  return task.type === 'crowdsourcing-task' && task.status === RESOURCE_STATUS_SUBMITTED;
+}
+
+export function canUpdateCanvasContributionInReview(
+  task: BaseTask,
+  status: number | undefined,
+  revisionId: string | undefined
+) {
+  if (!isContributionInReview(task)) return true;
+
+  const submittedRevision = task.state?.revisionId;
+  if (revisionId !== undefined && revisionId !== submittedRevision) return false;
+  // A submission without a revision marks the canvas as unusable. The transcription
+  // workflow uses an in-progress update without a revision to undo that marker.
+  return (
+    status === undefined ||
+    status === RESOURCE_STATUS_SUBMITTED ||
+    (!submittedRevision && status === RESOURCE_STATUS_IN_PROGRESS)
+  );
+}
+
 export function canUserClaimResource(options: {
   task: CrowdsourcingCanvasTask | CrowdsourcingManifestTask | CrowdsourcingCollectionTask;
   manifestClaim?: CrowdsourcingTask | boolean;
   config: ProjectFull['config'];
   userId: number;
   revisionId?: string;
+  ignoreCapacity?: boolean;
 }) {
-  // Assumptions
-  // - User does not already have manifest claim
-  // - User has permission to claim
-
+  // The caller has already checked the user's permission to claim.
   if (options.config.claimGranularity === 'manifest' && !options.manifestClaim) {
     return false;
   }
@@ -35,6 +57,7 @@ export function canUserClaimResource(options: {
     for (const subtask of options.task.subtasks || []) {
       if (
         subtask.type === 'crowdsourcing-task' &&
+        subtask.status_text !== 'abandoned' &&
         subtask.assignee &&
         subtask.assignee.id === `urn:madoc:user:${options.userId}`
       ) {
@@ -55,8 +78,8 @@ export function canUserClaimResource(options: {
     }
   }
 
-  // No maximum.
-  if (maxContributors === false || typeof maxContributors === 'undefined') {
+  // A manifest assignment can reserve capacity without bypassing per-user restrictions.
+  if (options.ignoreCapacity || maxContributors === false || typeof maxContributors === 'undefined') {
     return true;
   }
 
@@ -113,4 +136,8 @@ export function findUserManifestTask(manifestId: number | string, userId: number
   }
 
   return findUseManifestTaskFromList(manifestId, userId, parent.subtasks);
+}
+
+export function isDraftResourceClaim(task: Pick<BaseTask, 'type' | 'status'>) {
+  return task.type === 'crowdsourcing-task' && (task.status === 0 || task.status === 1);
 }

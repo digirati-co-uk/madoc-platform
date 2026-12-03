@@ -1,5 +1,6 @@
 import { InternationalString } from '@iiif/presentation-3';
 import React, { JSXElementConstructor } from 'react';
+import type { StandardExportSelection } from './standard-plan';
 import { CaptureModel } from '../../frontend/shared/capture-models/types/capture-model';
 import { ApiClient } from '../../gateway/api';
 import { BaseTask } from '../../gateway/tasks/base-task';
@@ -51,6 +52,11 @@ export interface ExportResourceRequest {
       };
 
   standalone?: boolean;
+
+  // Server-issued reference to an immutable project export request.
+  runId?: string;
+  projectSlug?: string;
+  standard?: StandardExportSelection;
 
   // Mapping of configuration (only top level), example:
   // {

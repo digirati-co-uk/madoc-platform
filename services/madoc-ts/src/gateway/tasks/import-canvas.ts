@@ -1,8 +1,10 @@
+import { presentation3, object, identifier } from '../../iiif/properties';
 import { BaseTask } from './base-task';
 import * as tasks from './task-helpers';
 import { iiifGetLabel } from '../../utility/iiif-get-label';
 import { ApiClient } from '../api';
 import { Canvas } from '@iiif/presentation-3';
+import { limitImportMetadata } from '../helpers/limit-import-metadata';
 
 export const type = 'madoc-canvas-import';
 
@@ -28,6 +30,7 @@ export interface ImportCanvasTask extends BaseTask {
     isDuplicate?: boolean;
     canvasOrder?: number;
     resourceId?: number;
+    metadataTruncated?: boolean;
   };
 }
 
@@ -64,7 +67,16 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient) =
 
       const [userId, pathToManifest, manifestId, siteId] = task.parameters;
 
-      const { manifest, canvas, vault } = await tasks.tryGetManifest(manifestId, pathToManifest, task.subject);
+      const { manifest, canvas, vault, unmodifiedManifest } = await tasks.tryGetManifest(
+        manifestId,
+        pathToManifest,
+        task.subject
+      );
+
+      const rawManifest = presentation3(unmodifiedManifest);
+      const rawCanvas = Array.isArray(rawManifest.items)
+        ? rawManifest.items.find(item => identifier(item) === canvas.id)
+        : undefined;
 
       const idList = (manifest.items || []).map(r => r.id);
       const canvasOrder = idList.indexOf(canvas.id);
@@ -74,15 +86,16 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient) =
 
       let retries = 3;
       let item;
+      let metadataTruncated = !!task.state.metadataTruncated;
       while (retries > 0) {
         let canvasToAdd: any;
         try {
-          canvasToAdd = vault.toPresentation3<Canvas>(canvas);
+          canvasToAdd = { ...vault.toPresentation3<Canvas>(canvas), ...(object(rawCanvas) ? rawCanvas : {}) };
           canvasToAdd.label = canvasToAdd.label || { none: ['Untitled canvas'] };
         } catch (err) {
           console.log('Could not import linking properties.');
         }
-        item = await api.asUser({ userId, siteId }).createCanvas(
+        const limited = limitImportMetadata(
           canvasToAdd
             ? canvasToAdd
             : {
@@ -97,9 +110,10 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient) =
                 behavior: canvas.behavior || undefined,
                 rights: canvas.rights || undefined,
                 navDate: canvas.navDate || undefined,
-              },
-          thumbId
+              }
         );
+        metadataTruncated ||= limited.metadataTruncated;
+        item = await api.asUser({ userId, siteId }).createCanvas(limited.resource, thumbId);
         if (item) {
           break;
         }
@@ -114,7 +128,7 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient) =
         taskId,
         changeStatus('done', {
           name: iiifGetLabel(canvas.label),
-          state: { resourceId: item.id, canvasOrder },
+          state: { resourceId: item.id, canvasOrder, metadataTruncated },
         })
       );
       break;

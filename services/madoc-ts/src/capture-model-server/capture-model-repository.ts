@@ -10,6 +10,7 @@ import { generateId } from '../frontend/shared/capture-models/helpers/generate-i
 import { traverseDocument } from '../frontend/shared/capture-models/helpers/traverse-document';
 import { CaptureModel, Contributor, Revision, Target } from '../frontend/shared/capture-models/types/capture-model';
 import { RevisionRequest } from '../frontend/shared/capture-models/types/revision-request';
+import type { BaseSelector } from '../frontend/shared/capture-models/types/selector-types';
 import {
   CaptureModelDocumentRow,
   CaptureModelRevisionRow,
@@ -24,6 +25,7 @@ import { parseUrn } from '../utility/parse-urn';
 import { upsert } from '../utility/slonik-helpers';
 import { BaseRepository } from '../repository/base-repository';
 import { cloneModel } from './server-filters/clone-model';
+import { migrateOcrStructure } from './migration/migrate-ocr-structure';
 import { filterModelGetOptions } from './server-filters/filter-model-get-options';
 import { updateRevisionInDocument } from './server-filters/update-revision-in-document';
 import { CaptureModelGetOptions } from './types';
@@ -159,9 +161,7 @@ export class CaptureModelRepository extends BaseRepository<'capture_model_api_mi
 
       const targetQuery = target
         ? sql`
-        and jsonb_path_query_first(cm.target::jsonb, '$[*] ? (@.id == $target)', ${sql.json({
-          target,
-        })}::jsonb) is not null`
+        and (cm.target @> ${sql.json([{ id: target }])}::jsonb or cm.target @> ${sql.json({ id: target })}::jsonb)`
         : sql``;
 
       return sql<CaptureModelSnippetRow>`
@@ -176,6 +176,7 @@ export class CaptureModelRepository extends BaseRepository<'capture_model_api_mi
             where cm.site_id = ${site_id}
             ${derivedQuery}
             ${targetQuery}
+          order by cm.id
           ${paging}
       `;
     },
@@ -209,10 +210,12 @@ export class CaptureModelRepository extends BaseRepository<'capture_model_api_mi
       projectId,
       siteId,
       entity,
+      manifestId,
       status = 'approved',
     }: {
       siteId: number;
       projectId: number;
+      manifestId?: number;
       entity?: string;
       status?: 'all' | 'drafts' | 'approved';
     }) {
@@ -232,17 +235,23 @@ export class CaptureModelRepository extends BaseRepository<'capture_model_api_mi
         value: any;
         revision: string;
         revises: string;
+        selector: BaseSelector | null;
+        document_selector: BaseSelector | null;
+        status: string | null;
         target: CaptureModel['target'];
       }>`
         with d as (with cmd as (select cm.id as model_id,
                                        cm.target as target,
                                        document_data
                                 from capture_model cm
-                                         left join capture_model_document cmd on cmd.id = cm.document_id
+                                         left join capture_model_document cmd on cmd.id = cm.document_id and cmd.site_id = cm.site_id
                                 where derived_from =
-                                      (select p.capture_model_id from iiif_project p where p.id = ${projectId} and p.site_id = ${siteId}))
+                                      (select p.capture_model_id from iiif_project p where p.id = ${projectId} and p.site_id = ${siteId})
+                                  and cm.site_id = ${siteId}
+                                  ${manifestId === undefined ? sql`` : sql`and cm.target @> ${sql.json([{ id: `urn:madoc:manifest:${manifestId}` }])}::jsonb`})
                    select entity.properties as doc,
                           entity.id         as doc_id,
+                          entity.selector   as document_selector,
                           entity.row_position as row_position,
                           cmd.model_id      as model_id,
                           cmd.target        as target
@@ -252,17 +261,21 @@ export class CaptureModelRepository extends BaseRepository<'capture_model_api_mi
                           "label" text,
                           "properties" jsonb,
                           "revision" text,
-                          "allowMultiple" bool
-                        )) with ordinality as entity(id, label, properties, revision, "allowMultiple", row_position))
-        select d.model_id, r.key, d.doc_id, d.target, field.*
+                          "allowMultiple" bool,
+                          "selector" jsonb
+                        )) with ordinality as entity(id, label, properties, revision, "allowMultiple", selector, row_position))
+        select d.model_id, r.key, d.doc_id, d.target, d.document_selector, field.*,
+               case when cmr.approved then 'approved' else cmr.status::text end as status
         from d,
              jsonb_each(d.doc) as r,
-             jsonb_to_recordset(r.value) as field("id" text, "type" text, "value" json, "revision" text, "revises" text)
-                 left join capture_model_revision cmr on cmr.id = revision::uuid
+             rows from (jsonb_to_recordset(r.value) as ("id" text, "type" text, "value" json, "revision" text,
+                        "revises" text, "selector" jsonb))
+               with ordinality as field(id, type, value, revision, revises, selector, field_position)
+                 left join capture_model_revision cmr on cmr.id = nullif(field.revision, '')::uuid and cmr.site_id = ${siteId}
         where type != 'entity'
           and revision != ''
           ${approvedQuery}
-        order by d.model_id, d.row_position;
+        order by d.model_id, d.row_position, r.key, field.field_position;
       `;
     },
   };
@@ -586,7 +599,7 @@ export class CaptureModelRepository extends BaseRepository<'capture_model_api_mi
       [{}, {}] as [Record<string, Revision>, Record<string, Contributor>]
     );
     const document = CaptureModelRepository.parseDocumentRow(row);
-    const structure = CaptureModelRepository.parseStructureRow(row);
+    const structure = migrateOcrStructure(CaptureModelRepository.parseStructureRow(row), document);
 
     return {
       id: row.id,
@@ -1200,6 +1213,7 @@ export class CaptureModelRepository extends BaseRepository<'capture_model_api_mi
   async getModelFieldRevisionsByProject(options: {
     siteId: number;
     projectId: number;
+    manifestId?: number;
     entity?: string;
     status?: 'all' | 'drafts' | 'approved';
   }) {
