@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import React, { useId, useMemo, useState } from 'react';
 import * as locale from 'locale-codes';
+import { resolveDisplayLocale } from '../../../../middleware/i18n/resolve-display-locale';
 import { useDefaultLocale } from '../../../shared/hooks/use-site';
 
 export interface LanguageOption {
@@ -20,6 +21,7 @@ interface LanguageListProps {
   options: LanguageOption[];
   onChange: (selected: string[]) => void;
   defaultCode?: string;
+  allowEmpty?: boolean;
   /** Accept codes that are not in the list, such as regional variants. */
   allowCustom?: boolean;
   titleAddon?: React.ReactNode;
@@ -55,6 +57,7 @@ function LanguageList({
   options,
   onChange,
   defaultCode,
+  allowEmpty,
   allowCustom,
   titleAddon,
 }: LanguageListProps) {
@@ -62,6 +65,7 @@ function LanguageList({
   const [query, setQuery] = useState('');
   const inputId = useId();
   const labelFor = (code: string) => options.find(option => option.code === code)?.label || languageName(code) || code;
+  const canRemove = allowEmpty || selected.length > 1;
 
   const suggestions = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -111,8 +115,8 @@ function LanguageList({
                 <button
                   type="button"
                   aria-label={t('Remove {{language}}', { language: labelFor(code) })}
-                  disabled={selected.length <= 1}
-                  title={selected.length <= 1 ? t('At least one language is needed') : undefined}
+                  disabled={!canRemove}
+                  title={!canRemove ? t('At least one language is needed') : undefined}
                   className="border-0 bg-transparent px-1 text-base leading-none text-slate-400 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-slate-400"
                   onClick={() => onChange(selected.filter(item => item !== code))}
                 >
@@ -122,7 +126,11 @@ function LanguageList({
             ))}
           </ul>
         ) : (
-          <p className="m-0 px-3 py-3 text-sm text-slate-500">{t('No languages selected.')}</p>
+          <p className="m-0 px-3 py-3 text-sm text-slate-500">
+            {allowEmpty && defaultCode
+              ? t('The interface uses {{language}} by default.', { language: labelFor(defaultCode) })
+              : t('No languages selected.')}
+          </p>
         )}
 
         <div className="border-t border-slate-200 bg-slate-50 p-2">
@@ -193,10 +201,11 @@ export function LanguagesControl({ value, onChange, languageOptions, labelAddon 
     <div className="space-y-6">
       <LanguageList
         title={t('Interface languages')}
-        description={t('Languages visitors can switch the site into. Translate the wording under Edit translations.')}
+        description={t('Languages used by the site interface. Translate the wording under Edit translations.')}
         selected={value.display}
         options={interfaceOptions}
-        defaultCode={defaultLocale}
+        defaultCode={resolveDisplayLocale({ defaultLanguage: defaultLocale, displayLanguages: value.display })}
+        allowEmpty
         titleAddon={labelAddon}
         onChange={display => onChange({ ...value, display })}
       />

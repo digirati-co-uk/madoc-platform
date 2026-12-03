@@ -259,7 +259,8 @@ export function createServerRenderer(
 
       const dehydratedState = dehydrate(prefetchCache);
       const mapLocalCodes = (ln: string) => {
-        let label = localeCodes.getByTag(ln).local || localeCodes.getByTag(ln).name;
+        const locale = localeCodes.getByTag(ln);
+        let label = locale?.local || locale?.name || ln;
         if (label === 'Welsh') {
           label = 'Cymraeg';
         }
@@ -347,6 +348,7 @@ export function createServerRenderer(
             user,
             locales: supportedLocales,
             defaultLocale: siteLocales.defaultLanguage || 'en',
+            language: i18next.language,
             navigationOptions: navigationOptions,
             contentLanguages,
             displayLanguages,

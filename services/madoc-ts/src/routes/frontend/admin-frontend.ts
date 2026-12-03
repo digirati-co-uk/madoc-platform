@@ -1,6 +1,7 @@
 import fs from 'fs';
 import { render as renderAdmin } from '../../frontend/admin/server';
 import { createBackend } from '../../middleware/i18n/i18next.server';
+import { resolveDisplayLocale } from '../../middleware/i18n/resolve-display-locale';
 import { RouteMiddleware } from '../../types/route-middleware';
 import { NotFound } from '../../utility/errors/not-found';
 import { userWithScope } from '../../utility/user-with-scope';
@@ -29,8 +30,8 @@ export const adminFrontend: RouteMiddleware = async context => {
 
   const systemConfig = context.siteManager.getSystemConfig();
   const siteLocales = await cachedApi(`locales`, 3000, api => api.getSiteLocales());
-  const lng = context.cookies.get('i18next');
-  const [, i18nInstance] = await createBackend(lng || siteLocales.defaultLanguage || 'en', site.id);
+  const language = resolveDisplayLocale(siteLocales, context.query.lng, context.cookies.get('i18next'));
+  const [, i18nInstance] = await createBackend(language, site.id, siteLocales.defaultLanguage || 'en');
 
   context.staticPage = async token => {
     const renderController = new AbortController();
