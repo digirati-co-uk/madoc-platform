@@ -1,4 +1,5 @@
 /** @jest-environment node */
+import { defaultSiteConfiguration } from '../../config.json';
 import { api } from '../../src/gateway/api.server';
 import type { BaseTask } from '../../src/gateway/tasks/base-task';
 import {
@@ -59,6 +60,7 @@ function setup<T>(requestBody: T, options: Partial<ProjectConfiguration> = {}, t
 
   (api.asUser as jest.Mock).mockReturnValue(userApi);
   const context = {
+    externalConfig: { defaultSiteConfiguration },
     params: { id: '4', claimId: 'user-canvas-task' },
     requestBody,
     state: { jwt: { site: { id: 1 }, user: { id: 2 }, scope: ['models.contribute'] } },

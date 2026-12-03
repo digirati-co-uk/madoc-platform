@@ -33,7 +33,11 @@ export const deleteResourceClaim: RouteMiddleware<
 
   await verifyResourceInProject(context, siteId, projectId, claim);
 
-  const config = await userApi.getProjectConfiguration(projectId, siteUrn);
+  const config = await userApi.getProjectConfiguration(
+    projectId,
+    siteUrn,
+    context.externalConfig.defaultSiteConfiguration
+  );
 
   if (claim.canvasId) {
     if (config.claimGranularity === 'manifest' || config.contributionMode === 'transcription') {

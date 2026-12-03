@@ -18,12 +18,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Unified site and project settings in searchable panels with grouped contribution controls and read-only template locks. Specialist pages are listed under Settings in the admin sidebar. Each panel keeps its unsaved edits as admins navigate. Project settings show which values differ from the site defaults and can restore inheritance field by field. ([MAD-1618](https://digirati.atlassian.net/browse/MAD-1618))
 - Refreshed System status with migration and restart selectors, grouped service cards and access to each process instance's logs.
 - Combined slow-request statistics across server instances and added route search, sorting and reporting-instance details.
 - Added a Clear all filters button to Typesense search. It keeps the search text and scope and resets pagination. ([MAD-1614](https://digirati.atlassian.net/browse/MAD-1614))
 
 ### Fixed
 
+- Refresh the signed-in view when returning to a tab after signing in or out elsewhere.
+- Reject stale sessions for missing or inactive users on admin pages and allow signing in again.
 - Let editors remove or restore the breadcrumbs and visible title independently on custom pages. ([MAD-1591](https://digirati.atlassian.net/browse/MAD-1591), [MAD-1558](https://digirati.atlassian.net/browse/MAD-1558))
 - Fixed project collection listings showing a single manifest as a collection. Collection administration also rejects manifest IDs. ([MAD-1604](https://digirati.atlassian.net/browse/MAD-1604))
 - Fixed navigation and reloads on later pages of manifest import history. ([MAD-1601](https://digirati.atlassian.net/browse/MAD-1601))

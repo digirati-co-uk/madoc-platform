@@ -41,6 +41,11 @@ export async function renderClient(
   const dehydratedState = dehydratedStateEl ? JSON.parse(dehydratedStateEl.innerText) : {};
   const dehydratedSite = dehydratedSiteEl ? JSON.parse(dehydratedSiteEl.innerText) : {};
 
+  const slug = window.location.pathname.match(/\/(?:s|account)\/([^/]*)/)?.[1];
+  if (!slug) return;
+  const cookieName = `madoc/${slug}`;
+  const jwt = cookies.get(cookieName) || undefined;
+
   // @ts-expect-error umami is injected at runtime.
   window.umami = {
     trackEvent: () => {
@@ -93,17 +98,10 @@ export async function renderClient(
         dehydratedSite.site.id
       );
 
-  const slugMatch = window.location.pathname.match(/\/(?:s|account)\/([^/]*)/);
-  const slug = slugMatch ? slugMatch[1] : undefined;
-  const jwt = slug ? cookies.get(`madoc/${slug}`) || undefined : undefined;
-
-  if (!slug) {
-    return;
-  }
-
   if (!jwt && requireJwt) {
     const loc = window.location.pathname;
     window.location.href = `/s/${slug}/login?redirect=${loc}`;
+    return;
   }
 
   const theme: ResolvedTheme | null | undefined = dehydratedSite.theme;
@@ -117,7 +115,7 @@ export async function renderClient(
 
   api.setRuntimeDebugEnabled(showApiDebugPanel);
 
-  if (component && (jwt || !requireJwt)) {
+  if (component) {
     createBackend(slug, jwt, supportedLocales, defaultLocale).then(([t, i18n]) => {
       const propScript = document.getElementById('react-data');
       const { basename }: any = propScript ? JSON.parse(propScript.innerText) : {};
@@ -180,6 +178,31 @@ export async function renderClient(
       }
 
       component.classList.add('react-loaded');
+      refreshOnSessionChange(cookieName, jwt);
     });
   }
+}
+
+function refreshOnSessionChange(cookieName: string, initialCookie?: string) {
+  const listeners = new AbortController();
+  const options = { signal: listeners.signal };
+
+  // The user and page data were rendered for the session active when this document loaded.
+  const checkSession = () => {
+    if ((cookies.get(cookieName) || undefined) !== initialCookie) {
+      listeners.abort();
+      window.location.reload();
+    }
+  };
+
+  window.addEventListener('pageshow', checkSession, options);
+  window.addEventListener('focus', checkSession, options);
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.visibilityState === 'visible') checkSession();
+    },
+    options
+  );
+  checkSession();
 }
