@@ -234,6 +234,19 @@ describe('structure editor', () => {
 
       expect(documentFieldOptionsToStructure(def)).toEqual([['entity1', ['field2', 'field4']]]);
     });
+
+    test('does not treat a one-character entity key as a nested field tuple', () => {
+      const model: CaptureModel['document'] = {
+        id: 'root',
+        type: 'entity',
+        label: 'Capture model',
+        properties: { a: [{ id: 'entity', type: 'entity', label: 'Annotation', properties: {} }] },
+      };
+
+      expect(structureToFlatStructureDefinition(model, mergeFlatKeys([['a']]))).toEqual([
+        { key: ['a'], label: 'Annotation', type: 'entity' },
+      ]);
+    });
   });
 
   describe('expandModelFields', () => {
