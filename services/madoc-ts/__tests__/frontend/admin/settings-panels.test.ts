@@ -4,7 +4,14 @@ import { ApiClient } from '../../../src/gateway/api';
 import config from '../../../config.json';
 import { configurationLayers } from '../../../src/utility/configuration-layers';
 import { settingInheritance } from '../../../src/frontend/admin/pages/settings/setting-inheritance';
-import { getSettingsPage, SETTINGS_PAGES } from '../../../src/frontend/admin/pages/settings/settings-model';
+import {
+  fieldBindings,
+  getProjectSettingsPages,
+  getSettingsPage,
+  readField,
+  SETTINGS_PAGES,
+  writeField,
+} from '../../../src/frontend/admin/pages/settings/settings-model';
 import { isSettingsChildPage, settingsChildLinks } from '../../../src/frontend/admin/pages/settings/settings-children';
 import {
   buildSettingsSearchIndex,
@@ -134,4 +141,25 @@ test('site collection settings override the project baseline without becoming th
   expect(result.exact).toBe(exactRecord);
   expect(result.inherited).toEqual(inherited.effective);
   expect(result.effective.modelPageOptions).toEqual({ disablePreview: false, disableSaveForLater: false });
+});
+
+test('site and project review panels share a picker and the default-on grouping setting', () => {
+  const reviewFields = (pages: typeof SETTINGS_PAGES) =>
+    pages.find(page => page.id === 'contributions')!.groups.find(group => group.id === 'review')!.fields!;
+  const fields = reviewFields(SETTINGS_PAGES);
+  const pool = fields.find(field => field.id === 'review.pool')!;
+  const grouping = fields.find(field => field.id === 'review.groupManifest')!;
+  expect(reviewFields(getProjectSettingsPages())).toEqual(fields);
+  expect(fieldBindings(pool).map(binding => binding.path)).toEqual(['reviewerPool', 'manuallyAssignedReviewer']);
+
+  const sources = { project: {}, system: {}, details: {}, locale: {} };
+  expect(readField(grouping, sources)).toBe(true);
+  expect(readField(grouping, { ...sources, project: { keepManifestReviewsTogether: false } })).toBe(false);
+  expect(readField(pool, { ...sources, project: { manuallyAssignedReviewer: 21 } })).toEqual({
+    manuallyAssignedReviewer: 21,
+  });
+  expect(writeField(pool, { reviewerPool: [], manuallyAssignedReviewer: null })).toEqual([
+    { store: 'project', path: 'reviewerPool', value: [] },
+    { store: 'project', path: 'manuallyAssignedReviewer', value: null },
+  ]);
 });

@@ -96,7 +96,9 @@ function InheritanceStatus({ field, form }: { field: SettingsField; form: Settin
           {state.overridden ? (
             <>
               <span className="font-medium text-amber-900">{t('Project override')}</span>
-              <span>{t('Site default is {{value}}', { value: formatValue(field, state.inherited, t) })}</span>
+              {field.kind === 'reviewer-pool' ? null : (
+                <span>{t('Site default is {{value}}', { value: formatValue(field, state.inherited, t) })}</span>
+              )}
             </>
           ) : (
             <span>{t('Saved on this project and matches the site default')}</span>

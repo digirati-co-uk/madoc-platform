@@ -13,6 +13,7 @@
     "maxContributionsPerResource": false,
     "allowSubmissionsWhenCanvasComplete": false,
     "randomlyAssignReviewer": false,
+    "keepManifestReviewsTogether": true,
     "manuallyAssignedReviewer": null,
     "adminsAreReviewers": true,
     "hideCompletedResources": false,

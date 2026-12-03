@@ -882,11 +882,14 @@ export const SETTINGS_HELP: Record<string, SettingsInfo> = {
   },
   'review.admins': {
     overview:
-      'Include administrators when building the reviewer candidate pool. This does not remove the need for a valid reviewer identity and permissions.',
+      'Include administrators when assigning randomly from site reviewers. Administrators chosen in a named reviewer pool are eligible independently of this setting.',
   },
-  'review.custom': {
+  'review.pool': {
     overview:
-      'Prefer this site member as the reviewer by numeric user ID where the assignment policy uses a fixed reviewer.',
+      'Choose active site reviewers, trusted users or administrators for automatic assignment. A named pool takes precedence over random site assignment. If no one in that pool is eligible, the review stays unassigned.',
+  },
+  'review.groupManifest': {
+    overview: 'Keep reviews for the same document with one eligible reviewer when contributors claim whole documents.',
   },
   'review.approvals': {
     overview:
