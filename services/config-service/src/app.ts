@@ -39,7 +39,7 @@ export function createConfigApp(configService: ConfigService): Hono {
       }
 
       if (result.err === 403) {
-        return c.text('No Madoc site urn set in JWT.', 403);
+        return c.text('A matching Madoc site context is required.', 403);
       }
 
       return c.text(`POSTed JSON fails jsonschema validation, error: ${result.err}`, 400);
@@ -63,7 +63,7 @@ export function createConfigApp(configService: ConfigService): Hono {
       }
 
       if (result.err === 403) {
-        return c.text('No Madoc site urn set in JWT.', 403);
+        return c.text('A matching Madoc site context is required.', 403);
       }
 
       return c.text(`POSTed JSON fails jsonschema validation, error: ${result.err}`, 400);

@@ -25,14 +25,23 @@ export const loginPage: RouteMiddleware<{ slug: string }, { email: string; passw
     getFirstQueryValue(context.query.redirect),
     `${SITE_PATH_PREFIX}/${context.params.slug}`
   );
+
   const jwt = context.state.jwt;
   if (jwt) {
     const user = await context.siteManager.getUserFromJwt(jwt.site.id, jwt);
     if (user) {
-      context.redirect(redirectTarget);
+      context.response.redirect(redirectTarget);
       return;
     }
+
+    // A signed cookie can outlive the user it identifies, for example after restoring a database.
     context.state.jwt = undefined;
+    context.cookies.set(`${context.externalConfig.cookieName || 'madoc'}/${context.params.slug}`, '', {
+      path: `${SITE_PATH_PREFIX}/${context.params.slug}`,
+      signed: true,
+      expires: new Date(0),
+      overwrite: true,
+    });
   }
 
   if (context.request.method === 'POST') {

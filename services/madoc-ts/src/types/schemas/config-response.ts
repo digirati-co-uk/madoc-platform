@@ -10,6 +10,7 @@ export type ConfigResponse<T = any> = {
     | {
         id: string | null;
         scope_key: string;
+        version_id?: number;
         scope: string[];
         config_object: T;
       }

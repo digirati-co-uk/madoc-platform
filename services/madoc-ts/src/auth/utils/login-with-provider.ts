@@ -13,6 +13,8 @@ export const loginWithProvider: RouteMiddleware = async (context, next) => {
       if (resp) {
         const { user, sites } = resp;
         await beginTwoFactorSignIn(context, { role: user.role, name: user.name, id: user.id, sites }, undefined, '/');
+      } else {
+        context.redirect('/');
       }
       return;
     } else {

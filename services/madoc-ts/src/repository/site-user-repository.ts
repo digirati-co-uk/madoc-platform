@@ -1,5 +1,6 @@
 import { factorStatus } from './two-factor-repository';
 import { twoFactorConfigured } from '../utility/two-factor-crypto';
+import { isCurrentTwoFactorSession } from '../utility/two-factor-session';
 import cache from 'memory-cache';
 import { DatabasePoolConnectionType, DatabaseTransactionConnectionType, NotFoundError, sql } from 'slonik';
 import { v4 } from 'uuid';
@@ -1639,6 +1640,9 @@ export class SiteUserRepository extends BaseRepository {
     const hasExpired = exp - time < 0;
 
     if (!hasExpired) {
+      if (payload.two_factor?.restricted || !(await isCurrentTwoFactorSession(this.connection, response))) {
+        throw new NotFound();
+      }
       return { canRefresh: false, hasExpired: false, siteId: userDetails.site.id, details: null } as const;
     }
 

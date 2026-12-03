@@ -10,6 +10,7 @@ export function getProject({ projectId, projectSlug }: { projectId?: number; pro
     style_id: number | null;
     slug?: string;
     site_id: number;
+    template_name: string | null;
   }>`
       select id,
              task_id,
@@ -17,7 +18,8 @@ export function getProject({ projectId, projectSlug }: { projectId?: number; pro
              capture_model_id,
              slug,
              style_id,
-             site_id
+             site_id,
+             template_name
       from iiif_project
       where site_id = ${site_id}
         ${projectId ? sql`and id = ${projectId}` : SQL_EMPTY}

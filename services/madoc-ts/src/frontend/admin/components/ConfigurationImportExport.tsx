@@ -1,3 +1,4 @@
+import { isSettingsObject, omitLockedSettings } from '../utility/configuration-locks';
 import React, { useRef, useState } from 'react';
 import deepmerge from 'deepmerge';
 import { ErrorMessage } from '../../shared/callouts/ErrorMessage';
@@ -12,10 +13,7 @@ interface ConfigurationImportExportProps<T extends object> {
   scope: ConfigurationScope;
   immutableFields?: readonly string[];
   onImport: (configuration: T) => void;
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  label?: string;
 }
 
 export function serialiseConfiguration(scope: ConfigurationScope, configuration: object): string {
@@ -30,19 +28,17 @@ export function importConfiguration<T extends object>(
 ): T {
   const imported: unknown = JSON.parse(contents);
 
-  if (!isObject(imported) || imported.type !== 'madoc-configuration') {
+  if (!isSettingsObject(imported) || imported.type !== 'madoc-configuration') {
     throw new Error('Not a Madoc configuration file');
   }
   if (imported.scope !== scope) {
     throw new Error(`Expected a ${scope} configuration file`);
   }
-  if (!isObject(imported.configuration)) {
+  if (!isSettingsObject(imported.configuration)) {
     throw new Error('Configuration must be a JSON object');
   }
 
-  const mutableConfiguration = Object.fromEntries(
-    Object.entries(imported.configuration).filter(([key]) => !immutableFields.includes(key))
-  );
+  const mutableConfiguration = omitLockedSettings(imported.configuration, immutableFields);
 
   return deepmerge(current, mutableConfiguration, { arrayMerge: (_current, importedArray) => importedArray }) as T;
 }
@@ -52,6 +48,7 @@ export function ConfigurationImportExport<T extends object>({
   scope,
   immutableFields,
   onImport,
+  label = 'Config import/export',
 }: ConfigurationImportExportProps<T>) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string>();
@@ -108,7 +105,7 @@ export function ConfigurationImportExport<T extends object>({
           },
         ]}
       >
-        Config import/export
+        {label}
       </ButtonDropdown>
       <input
         ref={fileInput}

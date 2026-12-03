@@ -1,6 +1,13 @@
-import { randomUUID } from 'node:crypto';
+import { toSnapshot, serializeSnapshot } from "../../src/config-snapshot.js";
+import { randomUUID } from "node:crypto";
 
-import type { AddConfigPayload, ConfigRepositoryLike, ConfigRow, ConfigSnapshot, VersionedConfig } from '../../src/types.js';
+import type {
+  AddConfigPayload,
+  ConfigRepositoryLike,
+  ConfigRow,
+  ConfigSnapshot,
+  VersionedConfig,
+} from "../../src/types.js";
 
 function deepClone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -28,7 +35,10 @@ export class InMemoryConfigRepository implements ConfigRepositoryLike {
   private readonly versionsByScope = new Map<string, VersionedConfig[]>();
   private versionCounter = 1;
 
-  private configVisibleInContext(config: ConfigRow, contextUrn: string | null): boolean {
+  private configVisibleInContext(
+    config: ConfigRow,
+    contextUrn: string | null,
+  ): boolean {
     if (!contextUrn) {
       return false;
     }
@@ -49,7 +59,10 @@ export class InMemoryConfigRepository implements ConfigRepositoryLike {
     return null;
   }
 
-  async findById(identifier: string, contextUrn: string | null): Promise<ConfigRow | null> {
+  async findById(
+    identifier: string,
+    contextUrn: string | null,
+  ): Promise<ConfigRow | null> {
     const config = this.getConfigById(identifier);
     if (!config || !this.configVisibleInContext(config, contextUrn)) {
       return null;
@@ -57,7 +70,10 @@ export class InMemoryConfigRepository implements ConfigRepositoryLike {
     return cloneRow(config);
   }
 
-  async findByScopeKey(scopeKey: string, contextUrn: string | null): Promise<ConfigRow | null> {
+  async findByScopeKey(
+    scopeKey: string,
+    contextUrn: string | null,
+  ): Promise<ConfigRow | null> {
     const config = this.configsByScope.get(scopeKey);
     if (!config || !this.configVisibleInContext(config, contextUrn)) {
       return null;
@@ -70,22 +86,69 @@ export class InMemoryConfigRepository implements ConfigRepositoryLike {
     return config ? cloneRow(config) : null;
   }
 
-  async create(payload: AddConfigPayload): Promise<ConfigRow> {
+  async createVersionedConfig(
+    payload: AddConfigPayload,
+  ): Promise<ConfigRow | null> {
+    if (this.configsByScope.has(payload.scope_key || "")) return null;
     const now = new Date();
     const row: ConfigRow = {
       id: randomUUID(),
-      scope_key: payload.scope_key || '',
+      scope_key: payload.scope_key || "",
       service: payload.service,
       scope: [...payload.config_context],
       config_object: deepClone(payload.config_data),
       created: now,
       modified: now,
-      version: 0,
+      version: this.versionCounter++,
     };
+    const snapshot = toSnapshot(row);
+    this.versionsByScope.set(row.scope_key, [
+      {
+        version_id: row.version,
+        scope_key: row.scope_key,
+        snapshot,
+        serialized_data: serializeSnapshot(snapshot),
+        modified: snapshot.modified,
+      },
+    ]);
     return this.saveConfig(row);
   }
 
-  async updateConfig(config: ConfigRow, configObject: Record<string, unknown>): Promise<ConfigRow> {
+  async replaceVersionedConfig(
+    config: ConfigRow,
+    expectedVersion: number,
+    configObject: Record<string, unknown>,
+  ): Promise<ConfigRow | null> {
+    const current = this.configsByScope.get(config.scope_key);
+    if (
+      !current ||
+      current.id !== config.id ||
+      current.version !== expectedVersion
+    )
+      return null;
+    const updated = {
+      ...current,
+      config_object: deepClone(configObject),
+      modified: new Date(),
+      version: this.versionCounter++,
+    };
+    const snapshot = toSnapshot(updated);
+    const versions = this.versionsByScope.get(config.scope_key) || [];
+    versions.push({
+      version_id: updated.version,
+      scope_key: config.scope_key,
+      snapshot,
+      serialized_data: serializeSnapshot(snapshot),
+      modified: snapshot.modified,
+    });
+    this.versionsByScope.set(config.scope_key, versions);
+    return this.saveConfig(updated);
+  }
+
+  async updateConfig(
+    config: ConfigRow,
+    configObject: Record<string, unknown>,
+  ): Promise<ConfigRow> {
     const now = new Date();
     const existing = this.configsByScope.get(config.scope_key);
     if (!existing) {
@@ -104,7 +167,7 @@ export class InMemoryConfigRepository implements ConfigRepositoryLike {
     snapshot: ConfigSnapshot,
     serializedData: string,
     modified: string,
-    explicitVersionId?: number
+    explicitVersionId?: number,
   ): Promise<VersionedConfig> {
     const versions = this.versionsByScope.get(scopeKey) || [];
     const versionId = explicitVersionId ?? this.versionCounter++;
@@ -126,7 +189,10 @@ export class InMemoryConfigRepository implements ConfigRepositoryLike {
     return deepClone(version);
   }
 
-  async updateCurrentVersion(scopeKey: string, versionId: number): Promise<void> {
+  async updateCurrentVersion(
+    scopeKey: string,
+    versionId: number,
+  ): Promise<void> {
     const existing = this.configsByScope.get(scopeKey);
     if (!existing) {
       return;
@@ -144,18 +210,27 @@ export class InMemoryConfigRepository implements ConfigRepositoryLike {
     return deepClone(sorted[0]);
   }
 
-  async getVersion(scopeKey: string, versionId: number): Promise<VersionedConfig | null> {
+  async getVersion(
+    scopeKey: string,
+    versionId: number,
+  ): Promise<VersionedConfig | null> {
     const versions = this.versionsByScope.get(scopeKey) || [];
-    const version = versions.find(v => v.version_id === versionId);
+    const version = versions.find((v) => v.version_id === versionId);
     return version ? deepClone(version) : null;
   }
 
-  async getVersionAtTime(scopeKey: string, dateTime: Date): Promise<VersionedConfig | null> {
+  async getVersionAtTime(
+    scopeKey: string,
+    dateTime: Date,
+  ): Promise<VersionedConfig | null> {
     const versions = this.versionsByScope.get(scopeKey) || [];
     const matching = versions
-      .filter(version => toDate(version.modified).getTime() <= dateTime.getTime())
+      .filter(
+        (version) => toDate(version.modified).getTime() <= dateTime.getTime(),
+      )
       .sort((a, b) => {
-        const timeDiff = toDate(b.modified).getTime() - toDate(a.modified).getTime();
+        const timeDiff =
+          toDate(b.modified).getTime() - toDate(a.modified).getTime();
         return timeDiff || b.version_id - a.version_id;
       });
 
@@ -165,20 +240,27 @@ export class InMemoryConfigRepository implements ConfigRepositoryLike {
     return deepClone(matching[0]);
   }
 
-  async getAllVersions(scopeKey: string): Promise<Array<Record<string, unknown>>> {
+  async getAllVersions(
+    scopeKey: string,
+  ): Promise<Array<Record<string, unknown>>> {
     const versions = this.versionsByScope.get(scopeKey) || [];
     return [...versions]
       .sort((a, b) => {
-        const timeDiff = toDate(b.modified).getTime() - toDate(a.modified).getTime();
+        const timeDiff =
+          toDate(b.modified).getTime() - toDate(a.modified).getTime();
         return timeDiff || b.version_id - a.version_id;
       })
-      .map(version => ({
+      .map((version) => ({
         ...deepClone(version.snapshot),
         version_id: version.version_id,
       }));
   }
 
-  async listByScopeKeys(scopeKeys: string[], service: string, contextUrn: string | null): Promise<ConfigRow[]> {
+  async listByScopeKeys(
+    scopeKeys: string[],
+    service: string,
+    contextUrn: string | null,
+  ): Promise<ConfigRow[]> {
     if (!contextUrn || scopeKeys.length === 0) {
       return [];
     }
@@ -187,7 +269,11 @@ export class InMemoryConfigRepository implements ConfigRepositoryLike {
     const rows: ConfigRow[] = [];
 
     for (const config of this.configsByScope.values()) {
-      if (scopeSet.has(config.scope_key) && config.service === service && config.scope.includes(contextUrn)) {
+      if (
+        scopeSet.has(config.scope_key) &&
+        config.service === service &&
+        config.scope.includes(contextUrn)
+      ) {
         rows.push(cloneRow(config));
       }
     }
@@ -197,9 +283,9 @@ export class InMemoryConfigRepository implements ConfigRepositoryLike {
 
   async listIdsByScopePrefix(scopePrefix: string): Promise<string[]> {
     const matching = [...this.configsByScope.values()]
-      .filter(config => config.scope_key.startsWith(scopePrefix))
+      .filter((config) => config.scope_key.startsWith(scopePrefix))
       .sort((a, b) => a.service.localeCompare(b.service));
 
-    return matching.map(config => config.id);
+    return matching.map((config) => config.id);
   }
 }
