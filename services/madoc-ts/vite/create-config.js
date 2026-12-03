@@ -98,6 +98,7 @@ export function createConfig(name, entry) {
           'path',
           'vm2',
           'crypto',
+          'node:crypto',
           'http',
           'https',
           'url',

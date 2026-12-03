@@ -45,10 +45,10 @@ function field(kind: 'paragraph' | 'line' | 'text', children: Field[] | string, 
 }
 
 function altoBox(attribute: (name: string) => string | undefined): Box | Record<string, never> {
-  const values = ['HPOS', 'VPOS', 'WIDTH', 'HEIGHT'].map(name => Number(attribute(name) || attribute(name.toLowerCase()) || 0));
-  return values.every(value => Number.isFinite(value) && value !== 0)
-    ? { x: values[0], y: values[1], width: values[2], height: values[3] }
-    : {};
+  const coordinates = ['HPOS', 'VPOS', 'WIDTH', 'HEIGHT'].map(name => attribute(name) ?? attribute(name.toLowerCase()));
+  if (coordinates.some(value => !value?.trim())) return {};
+  const [x, y, width, height] = coordinates.map(Number);
+  return [x, y, width, height].every(Number.isFinite) && width > 0 && height > 0 ? { x, y, width, height } : {};
 }
 
 function hocrBox(title: string | undefined): Box | Record<string, never> {

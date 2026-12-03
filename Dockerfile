@@ -31,6 +31,8 @@ RUN mkdir -p /home/node /opt/services \
  && ln -s /workspace/services/storage-api /opt/services/storage-api \
  && ln -s /workspace/services/config-service /opt/services/config-service \
  && mkdir -p /workspace/services/storage-api/files
+COPY configuration/schemas /workspace/services/config-service/configurator/schemas
+COPY configuration/defaults /workspace/services/config-service/configurator/default_config
 COPY deployment/combined/ecosystem.config.cjs /opt/deployment/ecosystem.config.cjs
 COPY deployment/combined/nginx.conf /etc/nginx/nginx.conf
 COPY deployment/combined/gateway.conf /etc/nginx/conf.d/gateway.conf

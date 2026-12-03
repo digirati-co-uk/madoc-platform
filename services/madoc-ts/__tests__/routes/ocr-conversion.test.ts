@@ -10,6 +10,16 @@ describe('OCR conversion', () => {
     });
   });
 
+  test('ALTO keeps a word box at the page origin', () => {
+    const result = convertOcr(
+      '<alto><TextBlock><TextLine><String CONTENT="Hello" HPOS="0" VPOS="0" WIDTH="5" HEIGHT="6"/></TextLine></TextBlock></alto>',
+      'mets-alto'
+    );
+    expect(result.paragraph[0].properties.lines?.[0].properties.text?.[0].selector.state).toEqual({
+      x: 0, y: 0, width: 5, height: 6,
+    });
+  });
+
   test('hOCR words keep their text and boxes', () => {
     const result = convertOcr('<html><body><p class="ocr_par" title="bbox 1 2 40 50"><span class="ocr_line"><span class="ocrx_word" title="bbox 3 4 8 10">Hello</span></span></p></body></html>', 'hocr');
     expect(result.paragraph[0].properties.lines?.[0].properties.text?.[0]).toMatchObject({
