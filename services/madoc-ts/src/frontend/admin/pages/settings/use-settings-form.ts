@@ -206,21 +206,27 @@ export function useSettingsForm(page: SettingsPageDefinition, projectId?: string
     );
   }, [editableProjectFields, snapshot.data]);
 
+  const explicitOverrides = useMemo(
+    () => new Set(editableProjectFields.filter(field => field.explicitOverride).map(field => field.id)),
+    [editableProjectFields]
+  );
   const setValue = useCallback(
-    (id: string, value: unknown) => {
+    (id: string, value: unknown, reset = false) => {
       if (locked.has(id)) return;
       setSaved(false);
-      const useDefault = !!projectId && storedFields.has(id) && sameSettingValue(value, inheritedValues[id]);
+      const useDefault =
+        !!projectId && storedFields.has(id) &&
+        (reset || (!explicitOverrides.has(id) && sameSettingValue(value, inheritedValues[id])));
       updateDraft(current => {
         const values = { ...current.values, [id]: value };
-        if (sameSettingValue(savedValues[id], value) && !useDefault) delete values[id];
+        if ((reset || sameSettingValue(savedValues[id], value)) && !useDefault) delete values[id];
         const resets = current.resets.filter(reset => reset !== id);
         if (useDefault) resets.push(id);
         // Keep the snapshot that the edit was based on when returning to this page.
         return { ...current, values, resets, version: current.version ?? snapshotVersion };
       });
     },
-    [locked, savedValues, projectId, storedFields, inheritedValues, snapshotVersion, updateDraft]
+    [locked, savedValues, projectId, storedFields, inheritedValues, snapshotVersion, updateDraft, explicitOverrides]
   );
 
   function importFields(imported: object, editable: SettingsField[], store: 'project' | 'system') {
@@ -332,7 +338,7 @@ export function useSettingsForm(page: SettingsPageDefinition, projectId?: string
     }
     return {
       inheritance,
-      resetToSiteDefault: (id: string) => setValue(id, inheritedValues[id]),
+      resetToSiteDefault: (id: string) => setValue(id, inheritedValues[id], true),
       tabular,
       frozen: !!projectTemplate?.configuration?.frozen,
     };

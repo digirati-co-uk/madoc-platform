@@ -1,3 +1,4 @@
+import type { ReviewerPoolConfig } from '../../features/reviewer-picker/ReviewerPoolPicker';
 import {
   ProjectConfigContributions,
   ProjectConfigContributionsTabular,
@@ -49,6 +50,8 @@ interface SettingsFieldBase {
   /** Only relevant to tabular projects. Shown for every project at site level, where there is no project to ask. */
   tabularOnly?: boolean;
   standardOnly?: boolean;
+  /** Keep this setting pinned until the administrator explicitly resets it. */
+  explicitOverride?: boolean;
 }
 
 export type SettingsField =
@@ -57,6 +60,7 @@ export type SettingsField =
       binding: SettingsBinding;
       /** The stored value is the opposite of the displayed one, so a "Hide X" setting reads "Show X". */
       invert?: boolean;
+      defaultValue?: boolean;
     })
   | (SettingsFieldBase & {
       kind: 'text' | 'textarea' | 'number' | 'color';
@@ -75,6 +79,11 @@ export type SettingsField =
   | (SettingsFieldBase & {
       kind: 'choice';
       options: SettingsChoiceOption[];
+    })
+  | (SettingsFieldBase & {
+      kind: 'reviewer-pool';
+      binding: SettingsBinding;
+      legacyBinding: SettingsBinding;
     })
   | (SettingsFieldBase & {
       kind: 'languages';
@@ -915,12 +924,18 @@ const PANEL_DEFINITIONS: SettingsPageDefinition[] = [
           toggle('review.random', 'Assign a reviewer at random', 'randomlyAssignReviewer'),
           toggle('review.admins', 'Count administrators as reviewers', 'adminsAreReviewers'),
           {
-            kind: 'number',
-            id: 'review.custom',
-            label: 'Specific reviewer (user ID)',
-            binding: project('manuallyAssignedReviewer'),
-            visibleWhen: values => !values['review.random'],
+            kind: 'reviewer-pool',
+            id: 'review.pool',
+            label: 'Reviewer pool',
+            binding: project('reviewerPool'),
+            legacyBinding: project('manuallyAssignedReviewer'),
+            explicitOverride: true,
           },
+          toggle('review.groupManifest', 'Keep reviews for the same document together', 'keepManifestReviewsTogether', {
+            defaultValue: true,
+            explicitOverride: true,
+            help: 'Reuse an eligible reviewer for submissions from the same document when contributors claim whole documents.',
+          }),
           {
             kind: 'number',
             id: 'review.approvals',
@@ -1033,6 +1048,7 @@ export const SETTINGS_PAGES = PANEL_DEFINITIONS.map(page => {
 });
 
 export function fieldBindings(field: SettingsField): SettingsBinding[] {
+  if (field.kind === 'reviewer-pool') return [field.binding, field.legacyBinding];
   if ('binding' in field) return [field.binding];
   if (field.kind === 'choice') {
     const seen = new Set<string>();
@@ -1110,7 +1126,8 @@ export interface SettingsSources {
 export function readField(field: SettingsField, sources: SettingsSources): unknown {
   switch (field.kind) {
     case 'toggle': {
-      const stored = !!getValueAtPath(sources[field.binding.store], field.binding.path);
+      const raw = getValueAtPath(sources[field.binding.store], field.binding.path);
+      const stored = field.defaultValue === true ? raw !== false : !!raw;
       return field.invert ? !stored : stored;
     }
     case 'select': {
@@ -1123,6 +1140,11 @@ export function readField(field: SettingsField, sources: SettingsSources): unkno
       );
       return match ? match.value : field.options[0].value;
     }
+    case 'reviewer-pool':
+      return {
+        reviewerPool: getValueAtPath(sources[field.binding.store], field.binding.path),
+        manuallyAssignedReviewer: getValueAtPath(sources[field.legacyBinding.store], field.legacyBinding.path),
+      };
     case 'languages':
       return {
         display: (sources.locale.displayLanguages as string[]) || [],
@@ -1148,11 +1170,9 @@ export function writeField(field: SettingsField, value: unknown): SettingsWrite[
         const empty =
           path === 'maxContributionsPerResource' || path === 'contributionWarningTime'
             ? false
-            : path === 'manuallyAssignedReviewer'
-              ? null
-              : path === 'revisionApprovalsRequired'
-                ? 1
-                : undefined;
+            : path === 'revisionApprovalsRequired'
+              ? 1
+              : undefined;
         return [{ ...field.binding, value: empty }];
       }
       const number = Number(value);
@@ -1167,6 +1187,13 @@ export function writeField(field: SettingsField, value: unknown): SettingsWrite[
     case 'choice': {
       const option = field.options.find(item => item.value === value);
       return option ? option.set.map(item => ({ ...item })) : [];
+    }
+    case 'reviewer-pool': {
+      const { reviewerPool, manuallyAssignedReviewer } = value as ReviewerPoolConfig;
+      return [
+        { ...field.binding, value: reviewerPool },
+        { ...field.legacyBinding, value: manuallyAssignedReviewer },
+      ].filter(write => write.value !== undefined);
     }
     case 'languages': {
       const languages = value as { display: string[]; content: string[] };

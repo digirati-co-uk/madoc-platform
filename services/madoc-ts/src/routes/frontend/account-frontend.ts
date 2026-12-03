@@ -2,6 +2,7 @@ import fs from 'fs';
 import { render as renderAccount } from '../../frontend/account/server';
 import { api } from '../../gateway/api.server';
 import { createBackend } from '../../middleware/i18n/i18next.server';
+import { resolveDisplayLocale } from '../../middleware/i18n/resolve-display-locale';
 import { RouteMiddleware } from '../../types/route-middleware';
 import { renderStaticDocument } from './render-static-document';
 
@@ -12,9 +13,7 @@ export const accountFrontend: RouteMiddleware<{ slug: string }> = async context 
     config: {},
   };
   const systemConfig = context.siteManager.getSystemConfig();
-  const user = context.state.jwt
-    ? await context.siteManager.getUserFromJwt(site.id, context.state.jwt)
-    : undefined;
+  const user = context.state.jwt ? await context.siteManager.getUserFromJwt(site.id, context.state.jwt) : undefined;
   const userId = context.state.jwt?.user?.id;
   const siteApi = api.asUser({ siteId: site.id, userId }, { siteSlug: context.params.slug }, true);
   let siteLocales: Awaited<ReturnType<typeof siteApi.getSiteLocales>>;
@@ -24,8 +23,8 @@ export const accountFrontend: RouteMiddleware<{ slug: string }> = async context 
     siteApi.dispose();
   }
 
-  const lng = context.cookies.get('i18next');
-  const [, i18nInstance] = await createBackend(lng || siteLocales.defaultLanguage || 'en', site.id);
+  const language = resolveDisplayLocale(siteLocales, context.query.lng, context.cookies.get('i18next'));
+  const [, i18nInstance] = await createBackend(language, site.id, siteLocales.defaultLanguage || 'en');
 
   context.staticPage = async token => {
     const renderController = new AbortController();

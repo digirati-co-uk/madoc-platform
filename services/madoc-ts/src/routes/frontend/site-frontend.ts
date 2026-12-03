@@ -3,6 +3,7 @@ import { sql } from 'slonik';
 import { getProject } from '../../database/queries/project-queries';
 import { render as renderSite } from '../../frontend/site/server';
 import { createBackend } from '../../middleware/i18n/i18next.server';
+import { resolveDisplayLocale } from '../../middleware/i18n/resolve-display-locale';
 import { GetSlotsOptions } from '../../types/get-slots';
 import { RouteMiddleware } from '../../types/route-middleware';
 import { EditorialContext } from '../../types/schemas/site-page';
@@ -11,13 +12,12 @@ import { parseProjectId } from '../../utility/parse-project-id';
 import { renderStaticDocument } from './render-static-document';
 
 export const siteFrontend: RouteMiddleware = async (context, next) => {
-  const lng = context.cookies.get('i18next');
-
   // ...
   const { cachedApi, site } = context.state;
   const systemConfig = context.siteManager.getSystemConfig();
   const user = context.siteManager.getUserFromJwt(site.id, context.state.jwt);
   const siteLocales = await cachedApi(`locales`, 3000, api => api.getSiteLocales());
+  const language = resolveDisplayLocale(siteLocales, context.query.lng, context.cookies.get('i18next'));
 
   const collectionsEnabled = await context.connection.maybeOne(
     sql`select id from iiif_derived_resource where resource_type = 'collection' and flat = false and site_id = ${site.id} limit 1`
@@ -37,7 +37,7 @@ export const siteFrontend: RouteMiddleware = async (context, next) => {
   context.staticPage = async token => {
     const renderController = new AbortController();
     context.res.once('close', () => renderController.abort());
-    const [, i18nInstance] = await createBackend(lng || siteLocales.defaultLanguage || 'en', site.id);
+    const [, i18nInstance] = await createBackend(language, site.id, siteLocales.defaultLanguage || 'en');
     const result = await renderSite({
       signal: renderController.signal,
       url: context.req.url || '',

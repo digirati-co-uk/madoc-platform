@@ -108,6 +108,7 @@ export async function renderClient(
   const localisations = dehydratedSite.locales as Array<{ label: string; code: string }>;
   const supportedLocales = localisations.map(local => local.code);
   const defaultLocale = dehydratedSite.defaultLocale || 'en';
+  const language = dehydratedSite.language || defaultLocale;
   const globalAdminDebugEnabled =
     (process.env.MADOC_ENABLE_API_DEBUG_PANEL === 'true' || process.env.MADOC_ENABLE_API_DEBUG_PANEL === '1') &&
     dehydratedSite?.user?.role === 'global_admin';
@@ -116,7 +117,7 @@ export async function renderClient(
   api.setRuntimeDebugEnabled(showApiDebugPanel);
 
   if (component) {
-    createBackend(slug, jwt, supportedLocales, defaultLocale).then(([t, i18n]) => {
+    createBackend(slug, jwt, supportedLocales, defaultLocale, language).then(([, i18n]) => {
       const propScript = document.getElementById('react-data');
       const { basename }: any = propScript ? JSON.parse(propScript.innerText) : {};
 
