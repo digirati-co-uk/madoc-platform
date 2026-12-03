@@ -951,6 +951,35 @@ const PANEL_DEFINITIONS: SettingsPageDefinition[] = [
         ],
       },
       {
+        id: 'training-video',
+        title: 'Training video',
+        scope: 'project-default',
+        description: 'Offer a training video before contributors start work.',
+        fields: [
+          {
+            kind: 'text',
+            id: 'trainingVideo.helpPage',
+            label: 'Training video help page',
+            binding: project('trainingVideoPage'),
+            explicitOverride: true,
+            placeholder: '/help/my-project',
+            help: "Path of the help page that holds this project's Training video block, for example /help/my-project. Leave empty for no training video.",
+          },
+          toggle(
+            'trainingVideo.prompt',
+            'Show the training video on the contribution page until the volunteer marks it as watched',
+            'trainingVideoOptions.showOnContributionPage',
+            { explicitOverride: true }
+          ),
+          positive(
+            'trainingVideo.header',
+            'Show the training video button in the site header',
+            'trainingVideoOptions.hideHeaderButton',
+            { explicitOverride: true }
+          ),
+        ],
+      },
+      {
         id: 'completion',
         title: 'Completion',
         scope: 'project-default',
@@ -1042,7 +1071,7 @@ export const SETTINGS_PAGES = PANEL_DEFINITIONS.map(page => {
     ...page,
     groups: [
       ...contributionGroups(page.groups),
-      ...page.groups.filter(group => ['review', 'completion'].includes(group.id)),
+      ...page.groups.filter(group => ['review', 'completion', 'training-video'].includes(group.id)),
     ],
   };
 });
