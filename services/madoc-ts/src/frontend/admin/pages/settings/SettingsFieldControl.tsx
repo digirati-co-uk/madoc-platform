@@ -1,3 +1,4 @@
+import { ReviewerPoolControl, type ReviewerPoolConfig } from '../../features/reviewer-picker/ReviewerPoolPicker';
 import { useTranslation } from 'react-i18next';
 import React, { useEffect, useState } from 'react';
 import { LanguagesControl, LanguageValue } from './LanguagesControl';
@@ -232,6 +233,15 @@ export function SettingsFieldControl({
           />
           <Help id={helpId}>{field.help ? t(field.help) : undefined}</Help>
         </div>
+      );
+    case 'reviewer-pool':
+      return (
+        <ReviewerPoolControl
+          config={value as ReviewerPoolConfig}
+          onChange={reviewerPool => onChange({ reviewerPool, manuallyAssignedReviewer: null })}
+          disabled={disabled}
+          labelAddon={labelAddon}
+        />
       );
     case 'languages':
       return (

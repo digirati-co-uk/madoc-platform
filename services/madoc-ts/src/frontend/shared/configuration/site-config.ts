@@ -131,6 +131,13 @@ export const siteConfigurationModel: {
     type: 'checkbox-field',
     inlineLabel: 'Allow further submissions',
   },
+  keepManifestReviewsTogether: {
+    label: 'Manifest review assignment',
+    description:
+      'For projects that assign whole manifests to contributors, assign reviews for that manifest to the same reviewer.',
+    type: 'checkbox-field',
+    inlineLabel: 'Keep reviews for a manifest together',
+  },
   randomlyAssignReviewer: {
     label: 'When assigning a reviewer',
     type: 'checkbox-field',
@@ -1166,6 +1173,13 @@ export const ProjectConfigContributionsTabular: ProjectConfigTemplate = {
 };
 
 export const ProjectConfigReview: ProjectConfigTemplate = {
+  keepManifestReviewsTogether: {
+    label: 'Manifest review assignment',
+    description:
+      'For projects that assign whole manifests to contributors, assign reviews for that manifest to the same reviewer.',
+    type: 'checkbox-field',
+    inlineLabel: 'Keep reviews for a manifest together',
+  },
   randomlyAssignReviewer: {
     label: 'When assigning a reviewer',
     type: 'checkbox-field',

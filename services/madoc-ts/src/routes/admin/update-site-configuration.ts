@@ -123,6 +123,15 @@ export const updateSiteConfiguration: Handler = async context => {
       }
     }
     if (!isObject(set)) throw new RequestError('Invalid configuration.');
+    const { reviewerPool } = set;
+    if (
+      reviewerPool !== undefined &&
+      (!Array.isArray(reviewerPool) ||
+        reviewerPool.some(id => !Number.isSafeInteger(id) || id <= 0) ||
+        new Set(reviewerPool).size !== reviewerPool.length)
+    ) {
+      throw new RequestError('The reviewer pool must contain distinct user IDs');
+    }
     const overrides = mergeProjectConfiguration(current.overrides, set);
     for (const path of unset) removePath(overrides, path.split('.'));
 

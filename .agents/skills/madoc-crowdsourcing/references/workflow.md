@@ -40,7 +40,7 @@ Confirm meanings against neighbouring handlers before changing them; external ta
 2. Claim preparation creates missing manifest/canvas structural tasks and applies project policy.
 3. Claim creation creates or reuses a `crowdsourcing-task` and capture-model revision.
 4. Contribution status `2` creates or reuses a review and records the delegated relationship.
-5. Assignment chooses an existing parent assignee, a random/manual reviewer, or an admin fallback.
+5. Assignment reuses an eligible reviewer for the same manifest by default in manifest-claim projects. A named reviewer pool limits automatic assignment to its eligible site members. Without a named pool, assignment can use the parent assignee, site reviewer policy, or an administrator fallback.
 6. Review actions update revisions and move the contribution to accepted, rejected, or changes requested.
 7. Acceptance can complete related review and parent tasks, reindex resources, and emit notifications.
 
