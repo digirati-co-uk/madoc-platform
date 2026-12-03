@@ -412,6 +412,9 @@
             "preventContributionAfterSubmission": {
               "type": "boolean"
             },
+            "allowEarlyManifestSubmission": {
+              "type": "boolean"
+            },
             "preventMultipleUserSubmissionsPerResource": {
               "type": "boolean"
             },

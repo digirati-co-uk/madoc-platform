@@ -28,7 +28,8 @@ function version1to2(config: ProjectConfiguration): ProjectConfigurationNEW {
   } = config;
 
   const showRandomManifestAfterSubmission = modelPageOptions?.showRandomManifestAfterSubmission;
-  const { showSaveForLaterAlongsideSubmit, ...contributionPageOptions } = modelPageOptions || {};
+  const { allowEarlyManifestSubmission, showSaveForLaterAlongsideSubmit, ...contributionPageOptions } =
+    modelPageOptions || {};
 
   return {
     _version: 2,
@@ -65,6 +66,7 @@ function version1to2(config: ProjectConfiguration): ProjectConfigurationNEW {
       allowPersonalNotes: allowPersonalNotes,
     }),
     submissionOptions: {
+      allowEarlyManifestSubmission,
       showSaveForLaterAlongsideSubmit,
       disablePreview: modelPageOptions?.disablePreview,
       disableNextCanvas: modelPageOptions?.disableNextCanvas,
@@ -94,6 +96,7 @@ function version2to1(config: ProjectConfigurationNEW): ProjectConfiguration {
     preventMultipleUserSubmissionsPerResource,
     showRandomManifestAfterSubmission,
     submissionOptions: {
+      allowEarlyManifestSubmission,
       showSaveForLaterAlongsideSubmit,
       disablePreview,
       disableNextCanvas,
@@ -124,6 +127,7 @@ function version2to1(config: ProjectConfigurationNEW): ProjectConfiguration {
     searchOptions,
     modelPageOptions: {
       ...modelPageOptions,
+      ...(allowEarlyManifestSubmission === undefined ? {} : { allowEarlyManifestSubmission }),
       ...(showSaveForLaterAlongsideSubmit === undefined ? {} : { showSaveForLaterAlongsideSubmit }),
       preventMultipleUserSubmissionsPerResource,
       showRandomManifestAfterSubmission:

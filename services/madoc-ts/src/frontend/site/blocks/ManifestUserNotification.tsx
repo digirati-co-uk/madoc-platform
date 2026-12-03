@@ -1,22 +1,19 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { useMutation } from 'react-query';
 import { blockEditorFor } from '../../../extensions/page-blocks/block-editor-for';
-import { Button } from '../../shared/navigation/Button';
+import { allowsEarlyManifestSubmission } from '../../../utility/allow-early-manifest-submission';
 import { ErrorMessage } from '../../shared/callouts/ErrorMessage';
 import { InfoMessage } from '../../shared/callouts/InfoMessage';
 import { SuccessMessage } from '../../shared/callouts/SuccessMessage';
 import { WarningMessage } from '../../shared/callouts/WarningMessage';
-import { useApi } from '../../shared/hooks/use-api';
 import { useData } from '../../shared/hooks/use-data';
-import { useUser } from '../../shared/hooks/use-site';
 import { useManifestTask } from '../hooks/use-manifest-task';
-import { useProjectShadowConfiguration } from '../hooks/use-project-shadow-configuration';
 import { useProjectStatus } from '../hooks/use-project-status';
 import { useRouteContext } from '../hooks/use-route-context';
 import { ManifestLoader } from '../pages/loaders/manifest-loader';
 import { useSiteConfiguration } from '../features/SiteConfigurationContext';
 import { useManifestUserTasks } from '../hooks/use-manifest-user-tasks';
+import { SubmitManifestForReview } from '../features/manifest/SubmitManifestForReview';
 
 export function ManifestUserNotification(props: { isModal?: boolean }) {
   const { projectId, manifestId } = useRouteContext();
@@ -26,26 +23,17 @@ export function ManifestUserNotification(props: { isModal?: boolean }) {
     isManifestComplete,
     canClaimManifest,
     userManifestTask,
+    userManifestStats,
     isFetched,
     refetch,
     filteredTasks,
     hasExpired,
   } = useManifestTask();
-  const { showCaptureModelOnManifest } = useProjectShadowConfiguration();
   const { inProgress, done, inReview } = filteredTasks;
   const { isActive } = useProjectStatus();
   const { t } = useTranslation();
-  const api = useApi();
   const { user, preventFurtherSubmission } = useManifestUserTasks();
   const isEdit = !preventFurtherSubmission && props.isModal;
-
-  const [onSubmitForReview] = useMutation(async (tid: string) => {
-    await api.updateTask(tid, {
-      status: 2,
-      status_text: 'in review',
-    });
-    await Promise.all([refetch(), refetchManifest()]);
-  });
 
   if (!projectId || !manifestId || !isFetched || !isActive || !user) {
     return null;
@@ -79,22 +67,28 @@ export function ManifestUserNotification(props: { isModal?: boolean }) {
   }
 
   if (inProgress.length) {
-    const inProgressTask = inProgress[0];
-
     const temporaryHold = userManifestTask && userManifestTask.status === 0;
     if (temporaryHold) {
       return null;
     }
 
     return (
-      <InfoMessage>
-        {t('You are currently working on this manifest')}{' '}
-        {config.project.contributionMode !== 'transcription' && !showCaptureModelOnManifest ? (
-          <Button onClick={() => onSubmitForReview(inProgressTask.id as string)} style={{ marginLeft: 10 }}>
-            {t('Submit for review')}
-          </Button>
+      <>
+        <InfoMessage>{t('You are currently working on this manifest')}</InfoMessage>
+        {!props.isModal &&
+        allowsEarlyManifestSubmission(config.project) &&
+        userManifestTask?.id &&
+        (userManifestTask.status === 1 || userManifestTask.status === 4) ? (
+          <SubmitManifestForReview
+            key={userManifestTask.id}
+            projectId={projectId}
+            manifestId={manifestId}
+            claimId={userManifestTask.id}
+            submittedPages={userManifestStats?.done}
+            onSubmitted={() => void Promise.allSettled([refetch(), refetchManifest()])}
+          />
         ) : null}
-      </InfoMessage>
+      </>
     );
   }
 

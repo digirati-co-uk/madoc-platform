@@ -202,6 +202,7 @@ import { createResourceClaim, prepareResourceClaim } from './routes/projects/cre
 import { deleteProjectCaptureModel } from './routes/projects/delete-project-capture-model';
 import { deleteProjectSummary } from './routes/projects/delete-project-summary';
 import { deleteResourceClaim } from './routes/projects/delete-resource-claim';
+import { submitManifestClaim } from './routes/projects/submit-manifest-claim';
 import { deleteProjectEndpoint } from './routes/projects/deleteProject';
 import { exportProjectTemplate } from './routes/projects/export-project-template';
 import { getAllProjectNotes } from './routes/projects/get-all-project-notes';
@@ -840,6 +841,11 @@ export const router = new TypedRouter({
   ],
   'delete-project-resource-claim': [TypedRouter.POST, '/api/madoc/projects/:id/revoke-claim', deleteResourceClaim],
   'update-project-resource-claim': [TypedRouter.POST, '/api/madoc/projects/:id/claim/:claimId', updateResourceClaim],
+  'submit-project-manifest-claim': [
+    TypedRouter.POST,
+    '/api/madoc/projects/:id/manifests/:manifestId/claims/:claimId/submit',
+    submitManifestClaim,
+  ],
   'assign-review': [TypedRouter.POST, '/api/madoc/projects/:id/reviews', assignReview],
   'get-project-model': [TypedRouter.GET, '/api/madoc/projects/:id/models/:subject', getProjectModel],
   'get-project-task': [TypedRouter.GET, '/api/madoc/projects/:id/task', getProjectTask],

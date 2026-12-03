@@ -53,4 +53,14 @@ describe('Configuration migration', () => {
     v2.submissionOptions!.showSaveForLaterAlongsideSubmit = false;
     expect(migrateConfig.version2to1(v2).modelPageOptions?.showSaveForLaterAlongsideSubmit).toBe(false);
   });
+
+  test.each([undefined, true, false])('early manifest submission setting survives migration (%s)', enabled => {
+    const v2 = migrateConfig.version1to2({
+      ...siteConfig,
+      modelPageOptions: { ...siteConfig.modelPageOptions, allowEarlyManifestSubmission: enabled },
+    });
+
+    expect(v2.submissionOptions?.allowEarlyManifestSubmission).toBe(enabled);
+    expect(migrateConfig.version2to1(v2).modelPageOptions?.allowEarlyManifestSubmission).toBe(enabled);
+  });
 });
