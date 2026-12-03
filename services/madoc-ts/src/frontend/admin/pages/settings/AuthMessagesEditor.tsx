@@ -57,6 +57,7 @@ export function AuthMessagesEditor({ values, children }: AuthMessagesEditorProps
             {TABS.map(tab => (
               <Button
                 key={tab.kind}
+                type="button"
                 role="tab"
                 size="sm"
                 variant={kind === tab.kind ? 'soft' : 'ghost'}

@@ -22,7 +22,11 @@ export async function checkExpiredManifests(context: Context, fireDate: Date) {
 
   for (const project of runningProjects) {
     const localApi = api.asUser({ siteId: project.site_id });
-    const config = await localApi.getProjectConfiguration(project.id as any, `urn:madoc:site:${project.site_id}`);
+    const config = await localApi.getProjectConfiguration(
+      project.id,
+      `urn:madoc:site:${project.site_id}`,
+      context.externalConfig.defaultSiteConfiguration
+    );
 
     const shortExpiryTimeMins = Number(config.shortExpiryTime) || 10; // configured value or 10 minutes
     const shortTermExpiry = new Date(Date.now() - shortExpiryTimeMins * 60 * 1000);

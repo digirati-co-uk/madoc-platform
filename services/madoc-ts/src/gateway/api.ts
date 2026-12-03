@@ -1281,11 +1281,18 @@ export class ApiClient {
     );
   }
 
-  async getProjectConfiguration(projectId: number, siteUrn: string): Promise<Partial<ProjectConfiguration>> {
-    return (await configurationLayers(keys => this.getConfiguration('madoc', keys), [
-      siteUrn,
-      `urn:madoc:project:${projectId}`,
-    ])).effective;
+  async getProjectConfiguration(
+    projectId: number | string,
+    siteUrn: string,
+    defaults: ProjectConfiguration
+  ): Promise<ProjectConfiguration> {
+    const scope = [siteUrn, `urn:madoc:project:${projectId}`];
+    const { effective } = await configurationLayers(
+      keys => this.getConfiguration<Partial<ProjectConfiguration>>('madoc', keys),
+      scope,
+      defaults
+    );
+    return effective;
   }
 
   async getSettingsConfiguration(projectId?: string) {

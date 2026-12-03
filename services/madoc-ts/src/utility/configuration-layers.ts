@@ -6,6 +6,9 @@ type RecordLookup = (context: string[]) => Promise<ConfigResponse<Partial<Projec
 
 export async function configurationLayers(lookup: RecordLookup, scope: string[], defaults?: ProjectConfiguration) {
   const scopes = scope.map((_, index) => scope.slice(0, index + 1));
+  // For a project collection, Configurator prefers the exact scope, then the
+  // site-level collection. That collection overrides the project's baseline.
+  if (scope.length === 3) scopes.splice(2, 0, [scope[0], scope[2]]);
   const results = await Promise.all(scopes.map(keys => lookup(keys)));
   const global = results[0]?.config.find(record => record?.scope.length === 1 && record.scope[0] === 'global');
   const layers = results.map(({ config }, index) => {

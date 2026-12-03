@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { SettingsButton as Button } from './SettingsButton';
 
 interface SettingsSaveBarProps {
@@ -36,13 +36,6 @@ export function SettingsSaveBar({ dirty, saving, onDiscard }: SettingsSaveBarPro
       window.removeEventListener('resize', measure);
     };
   }, []);
-
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
 
   return (
     <>

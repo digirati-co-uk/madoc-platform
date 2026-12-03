@@ -4,7 +4,6 @@ import { RouteMiddleware } from '../../types/route-middleware';
 import { cachePromise, cachePromiseSWR } from '../../utility/cache-helper';
 import { castBool } from '../../utility/cast-bool';
 import { NotFound } from '../../utility/errors/not-found';
-import { mergeProjectConfiguration } from '../../utility/merge-project-configuration';
 import { parseProjectId } from '../../utility/parse-project-id';
 import { optionalUserWithScope } from '../../utility/user-with-scope';
 
@@ -13,7 +12,6 @@ export const getProject: RouteMiddleware<{ id: string }> = async context => {
   const userId = context.state.jwt?.user.id;
   const scope = context.state.jwt?.scope || [];
   const isAdmin = scope.indexOf('site.admin') !== -1;
-  const staticConfiguration = context.externalConfig.defaultSiteConfiguration;
 
   const { projectSlug, projectId } = parseProjectId(context.params.id);
   const onlyPublished = isAdmin ? castBool(context.request.query.published) : true;
@@ -32,7 +30,7 @@ export const getProject: RouteMiddleware<{ id: string }> = async context => {
     '3': 0,
   } as any;
 
-  const [content, taskStats, projectConfiguration, annotationStyles] = await Promise.all([
+  const [content, taskStats, config, annotationStyles] = await Promise.all([
     userApi.getCollectionStatistics(project.collection_id),
     cachePromiseSWR(
       `task-stats:${project.task_id}`,
@@ -44,7 +42,11 @@ export const getProject: RouteMiddleware<{ id: string }> = async context => {
         }),
       1000 * 60 * 15 // 15 minutes.
     ),
-    userApi.getProjectConfiguration(project.id, siteUrn),
+    userApi.getProjectConfiguration(
+      project.id,
+      siteUrn,
+      context.externalConfig.defaultSiteConfiguration
+    ),
     cachePromiseSWR(
       `annotation-style:${project.id}`,
       () => context.annotationStyles.getProjectAnnotationStyle(project.id, siteId),
@@ -53,8 +55,6 @@ export const getProject: RouteMiddleware<{ id: string }> = async context => {
   ]);
 
   const taskStatuses = taskStats.statuses || {};
-
-  const config = mergeProjectConfiguration(staticConfiguration, projectConfiguration);
 
   const countManifests = config.shadow?.showCaptureModelOnManifest;
 

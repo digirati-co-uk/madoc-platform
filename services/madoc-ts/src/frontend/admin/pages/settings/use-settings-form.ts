@@ -6,6 +6,7 @@ import type { ProjectConfigurationNEW } from '../../../../types/schemas/project-
 import type { ProjectConfiguration } from '../../../../types/schemas/project-configuration';
 import { contributionSettingsLocks, isSettingLocked } from '../../utility/configuration-locks';
 import { sameSettingValue, settingInheritance } from './setting-inheritance';
+import { useSettingsDraft } from './settings-drafts';
 import { persistedProjectSetting } from './project-settings-paths';
 import { useAdminLayout } from '../../components/AdminMenu';
 import { useProjectTemplate } from '../../../shared/hooks/use-project-template';
@@ -117,9 +118,9 @@ export function useSettingsForm(page: SettingsPageDefinition, projectId?: string
   );
   const locales = apiHooks.getSiteLocales(() => (needsLocale ? [] : undefined), { refetchOnWindowFocus: false });
 
-  const [draft, setDraft] = useState<SettingsValues>({});
-  const [saving, setSaving] = useState(false);
-  const [resets, setResets] = useState<string[]>([]);
+  const { draft: settingsDraft, updateDraft } = useSettingsDraft(site.id, page.id, projectId);
+  const { values: draft, resets, saving, version } = settingsDraft;
+  const snapshotVersion = snapshot.data?.version;
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -210,16 +211,16 @@ export function useSettingsForm(page: SettingsPageDefinition, projectId?: string
       if (locked.has(id)) return;
       setSaved(false);
       const useDefault = !!projectId && storedFields.has(id) && sameSettingValue(value, inheritedValues[id]);
-      setResets(current =>
-        useDefault ? [...current.filter(reset => reset !== id), id] : current.filter(reset => reset !== id)
-      );
-      setDraft(current => {
-        const next = { ...current, [id]: value };
-        if (sameSettingValue(savedValues[id], value) && !useDefault) delete next[id];
-        return next;
+      updateDraft(current => {
+        const values = { ...current.values, [id]: value };
+        if (sameSettingValue(savedValues[id], value) && !useDefault) delete values[id];
+        const resets = current.resets.filter(reset => reset !== id);
+        if (useDefault) resets.push(id);
+        // Keep the snapshot that the edit was based on when returning to this page.
+        return { ...current, values, resets, version: current.version ?? snapshotVersion };
       });
     },
-    [locked, savedValues, projectId, storedFields, inheritedValues]
+    [locked, savedValues, projectId, storedFields, inheritedValues, snapshotVersion, updateDraft]
   );
 
   function importFields(imported: object, editable: SettingsField[], store: 'project' | 'system') {
@@ -233,15 +234,14 @@ export function useSettingsForm(page: SettingsPageDefinition, projectId?: string
   }
 
   function discard() {
-    setDraft({});
-    setResets([]);
+    updateDraft(() => ({ values: {}, resets: [], saving: false }));
     setError(undefined);
     void snapshot.refetch();
   }
 
   const save = async () => {
     if (saving || !dirty || snapshot.isError || projectDetails.isError || locales.isError) return;
-    setSaving(true);
+    updateDraft(current => ({ ...current, saving: true }));
     setError(undefined);
     try {
       const writes: Record<SettingsStore, Array<{ path: string; value: unknown }>> = {
@@ -272,7 +272,12 @@ export function useSettingsForm(page: SettingsPageDefinition, projectId?: string
           if (write.value === undefined) remove.push(path);
           else patch = setValueAtPath(patch, path, write.value);
         }
-        await api.updateSettingsConfiguration({ set: patch, unset: remove }, snapshot.data.version, projectId);
+        const updated = await api.updateSettingsConfiguration(
+          { set: patch, unset: remove },
+          version ?? snapshot.data.version,
+          projectId
+        );
+        updateDraft(current => ({ ...current, version: updated.version }));
         await snapshot.refetch();
       }
 
@@ -286,7 +291,11 @@ export function useSettingsForm(page: SettingsPageDefinition, projectId?: string
         });
         const siteDetails = await api.getSiteDetails(site.id);
         setSite(siteDetails);
-        updateSystemConfig({ ...systemConfig, ...(siteDetails?.config || {}) });
+        updateSystemConfig({
+          ...systemConfig,
+          ...siteDetails?.config,
+          accentColor: siteDetails?.config?.accentColor,
+        });
       }
 
       if (writes.locale.length) {
@@ -294,14 +303,13 @@ export function useSettingsForm(page: SettingsPageDefinition, projectId?: string
         await locales.refetch();
       }
 
-      setDraft({});
-      setResets([]);
+      updateDraft(() => ({ values: {}, resets: [], saving: false }));
       setSaved(true);
       scrollToTop();
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Settings could not be saved.');
     } finally {
-      setSaving(false);
+      updateDraft(current => ({ ...current, saving: false }));
     }
   };
 
@@ -365,7 +373,11 @@ export function useSettingsForm(page: SettingsPageDefinition, projectId?: string
     importSystemConfiguration: imported => importFields(imported, systemFields, 'system'),
     projectConfiguration: projectV2 || undefined,
     refresh: () => {
-      if (needsProject || projectId) void snapshot.refetch();
+      if (needsProject || projectId) {
+        void snapshot.refetch().then(refreshed => {
+          if (refreshed) updateDraft(current => ({ ...current, version: refreshed.version }));
+        });
+      }
       if (projectId && projectDetails.isError) void projectDetails.refetch();
       if (needsLocale && locales.isError) void locales.refetch();
     },
