@@ -16,7 +16,11 @@ export const siteManifestTasks: RouteMiddleware<{
 
   const project = await siteApi.getProjectTask(projectSlug);
   const [config, { tasks }, canvasTasks] = await Promise.all([
-    siteApi.getProjectConfiguration(project.id as any, `urn:madoc:site:${site.id}`),
+    siteApi.getProjectConfiguration(
+      project.id,
+      `urn:madoc:site:${site.id}`,
+      context.externalConfig.defaultSiteConfiguration
+    ),
     siteApi.getTasks(0, {
       root_task_id: project?.task_id,
       subject: `urn:madoc:manifest:${manifestId}`,

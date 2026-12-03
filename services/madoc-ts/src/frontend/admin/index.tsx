@@ -14,6 +14,7 @@ import { SiteProvider } from '../shared/hooks/use-site';
 import { accentCssVariables } from '../shared/utility/make-color-accessible';
 import { Helmet } from 'react-helmet';
 import { AdminSidebar } from './molecules/AdminSidebar';
+import { SettingsDraftsProvider } from './pages/settings/settings-drafts';
 import './index.css';
 
 export type AdminAppProps = {
@@ -81,7 +82,9 @@ const AdminApp: React.FC<AdminAppProps> = ({
               </AdminLayoutMenu>
             ) : null}
             <AdminLayoutMain>
-              <RenderConfigRoutes routes={routes} />
+              <SettingsDraftsProvider>
+                <RenderConfigRoutes routes={routes} />
+              </SettingsDraftsProvider>
             </AdminLayoutMain>
           </AdminLayoutContainer>
         </ApiContext.Provider>

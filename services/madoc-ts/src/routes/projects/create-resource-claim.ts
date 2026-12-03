@@ -5,7 +5,12 @@
 import { CaptureModel } from '../../frontend/shared/capture-models/types/capture-model';
 import { RouteMiddleware } from '../../types/route-middleware';
 import { BaseTask } from '../../gateway/tasks/base-task';
-import { canUserClaimResource, findUserManifestTask } from '../../utility/claim-utilities';
+import {
+  canUpdateCanvasContributionInReview,
+  canUserClaimResource,
+  findUserManifestTask,
+  isContributionInReview,
+} from '../../utility/claim-utilities';
 import { userWithScope } from '../../utility/user-with-scope';
 import { Context } from 'koa';
 import { RequestError } from '../../utility/errors/request-error';
@@ -490,6 +495,31 @@ export async function getCanonicalClaim(
   return resourceClaim;
 }
 
+function assertCanvasReviewAllowsClaim(
+  parent: BaseTask,
+  existingClaim: BaseTask | undefined,
+  claim: ResourceClaim,
+  userId: number,
+  config: Partial<ProjectConfiguration>
+) {
+  if (!claim.canvasId || !config.modelPageOptions?.preventContributionAfterSubmission) return;
+
+  // The manifest assignment grants access. The canvas submission controls whether
+  // that contributor can start another revision or send the existing one back to draft.
+  const canvasSubject = `urn:madoc:canvas:${claim.canvasId}`;
+  const assignee = `urn:madoc:user:${claim.userId || userId}`;
+  const hasLockedContribution = parent.subtasks?.some(
+    task =>
+      task.subject === canvasSubject &&
+      task.assignee?.id === assignee &&
+      isContributionInReview(task) &&
+      (task !== existingClaim || !canUpdateCanvasContributionInReview(task, claim.status, claim.revisionId))
+  );
+  if (hasLockedContribution) {
+    throw new RequestError('Cannot update task in review');
+  }
+}
+
 export const prepareResourceClaim: RouteMiddleware<{ id: string }, ResourceClaim> = async context => {
   const { id, siteId, siteUrn, scope } = userWithScope(context, ['models.contribute']);
   const userApi = api.asUser({ userId: id, siteId });
@@ -502,7 +532,11 @@ export const prepareResourceClaim: RouteMiddleware<{ id: string }, ResourceClaim
   await verifyResourceInProject(context, siteId, projectId, claim);
 
   // Get project configuration.
-  const config = await userApi.getProjectConfiguration(projectId, siteUrn);
+  const config = await userApi.getProjectConfiguration(
+    projectId,
+    siteUrn,
+    context.externalConfig.defaultSiteConfiguration
+  );
 
   // Make sure our fancy structure exists.
   const [parent, manifestUserTask] = await ensureProjectTaskStructure(context, siteId, projectId, id, claim, config);
@@ -511,17 +545,21 @@ export const prepareResourceClaim: RouteMiddleware<{ id: string }, ResourceClaim
   const [existingClaim, manifestClaim] = await getTaskFromClaim({ userId: id, parent, claim });
 
   const isPreparing = scope.indexOf('site.admin') !== -1 && project.status === 4;
+  if (!isPreparing) {
+    assertCanvasReviewAllowsClaim(parent, existingClaim, claim, id, config);
+  }
 
   if (
     // Not preparing.
     !isPreparing &&
     !existingClaim &&
-    (config.claimGranularity !== 'manifest' || !manifestUserTask) &&
     !canUserClaimResource({
       config,
       task: parent,
       userId: id,
       manifestClaim: config.claimGranularity === 'manifest',
+      revisionId: claim.revisionId,
+      ignoreCapacity: !!manifestUserTask,
     })
   ) {
     throw new RequestError('Maximum number of contributors reached');
@@ -558,7 +596,11 @@ export const createResourceClaim: RouteMiddleware<{ id: string }, ResourceClaim>
   await verifyResourceInProject(context, siteId, projectId, claim);
 
   // Get project configuration.
-  const config = await userApi.getProjectConfiguration(projectId, siteUrn);
+  const config = await userApi.getProjectConfiguration(
+    projectId,
+    siteUrn,
+    context.externalConfig.defaultSiteConfiguration
+  );
   const manifestOnly = config.shadow?.showCaptureModelOnManifest;
 
   // Make sure our fancy structure exists.
@@ -573,6 +615,8 @@ export const createResourceClaim: RouteMiddleware<{ id: string }, ResourceClaim>
 
   // Check for existing claim
   const [canvasClaim, manifestClaim] = await getTaskFromClaim({ userId: userId, parent, claim });
+  assertCanvasReviewAllowsClaim(parent, canvasClaim, claim, userId, config);
+
   if (canvasClaim) {
     if (!canvasClaim.state.revisionId && claim.revisionId) {
       context.response.body = {
@@ -598,15 +642,6 @@ export const createResourceClaim: RouteMiddleware<{ id: string }, ResourceClaim>
 
     if (revisionExistsAndMatch) {
       if (typeof claim.status !== 'undefined' && claim.status !== canvasClaim.status) {
-        if (
-          config.modelPageOptions?.preventContributionAfterSubmission &&
-          canvasClaim.status === 2 &&
-          (claim.status === 0 || claim.status === 1) &&
-          canvasClaim.state.revisionId
-        ) {
-          throw new Error('Cannot update task in review');
-        }
-
         context.response.body = {
           claim: await userApi.updateTask(canvasClaim.id, {
             status: claim.status,
@@ -683,13 +718,15 @@ export const createResourceClaim: RouteMiddleware<{ id: string }, ResourceClaim>
 
   if (claim.canvasId) {
     if (
-      (config.claimGranularity !== 'manifest' || !userManifestTask) &&
       !canUserClaimResource({
         config,
         task: parent,
-        manifestClaim: manifestClaim as any,
-        userId,
+        manifestClaim: userManifestTask,
+        userId: claim.userId || userId,
         revisionId: claim.revisionId,
+        // The manifest assignment already reserved a contributor place. The
+        // assignee's rules about repeat or rejected submissions still apply.
+        ignoreCapacity: !!userManifestTask,
       })
     ) {
       throw new RequestError('Maximum number of contributors reached');

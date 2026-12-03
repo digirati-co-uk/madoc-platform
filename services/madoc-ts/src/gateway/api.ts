@@ -51,6 +51,8 @@ import type { IIIFBackfillTask } from './tasks/backfill-all-iiif-properties';
 import { CreateProjectUpdate, ProjectFeedback, ProjectMember, ProjectUpdate } from '../types/projects';
 import { BullMqCancelSearchIndexResult, BullMqResumeQueueResult, BullMqSnapshot } from '../types/bullmq-status';
 import { ResourceLinkResponse } from '../types/schemas/linking';
+import { configurationLayers } from '../utility/configuration-layers';
+import type { SettingsConfigurationSnapshot, SettingsConfigurationUpdate } from '../types/settings-configuration';
 import { ProjectConfiguration } from '../types/schemas/project-configuration';
 import { SearchIngestRequest, SearchResponse, SearchQuery } from '../types/search';
 import { SiteTerms } from '../types/site-terms';
@@ -1160,6 +1162,16 @@ export class ApiClient {
     });
   }
 
+  async revokeResourceClaimOnCanvas(
+    projectId: string | number,
+    claim: { taskId: string; canvasId: number; manifestId?: number; userId?: number }
+  ) {
+    return this.request<void>(`/api/madoc/projects/${projectId}/revoke-claim`, {
+      method: 'POST',
+      body: claim,
+    });
+  }
+
   async revokeResourceClaimOnManifest(projectId: string | number, manifestId: number) {
     return this.request<{ claim: CrowdsourcingTask }>(`/api/madoc/projects/${projectId}/revoke-claim`, {
       method: 'POST',
@@ -1275,15 +1287,29 @@ export class ApiClient {
     );
   }
 
-  async getProjectConfiguration(projectId: number, siteUrn: string): Promise<Partial<ProjectConfiguration>> {
-    const projectConfig = await this.getConfiguration<ProjectConfiguration>('madoc', [
-      siteUrn,
-      `urn:madoc:project:${projectId}`,
-    ]);
+  async getProjectConfiguration(
+    projectId: number | string,
+    siteUrn: string,
+    defaults: ProjectConfiguration
+  ): Promise<ProjectConfiguration> {
+    const scope = [siteUrn, `urn:madoc:project:${projectId}`];
+    const { effective } = await configurationLayers(
+      keys => this.getConfiguration<Partial<ProjectConfiguration>>('madoc', keys),
+      scope,
+      defaults
+    );
+    return effective;
+  }
 
-    return projectConfig.config && projectConfig.config[0] && projectConfig.config[0].config_object
-      ? projectConfig.config[0].config_object
-      : {};
+  async getSettingsConfiguration(projectId?: string) {
+    return this.request<SettingsConfigurationSnapshot>(`/api/madoc/configuration${projectId ? `?project_id=${encodeURIComponent(projectId)}` : ''}`);
+  }
+
+  async updateSettingsConfiguration(update: SettingsConfigurationUpdate, version: string, projectId?: string) {
+    return this.request<SettingsConfigurationSnapshot>(
+      `/api/madoc/configuration${projectId ? `?project_id=${encodeURIComponent(projectId)}` : ''}`,
+      { method: 'PATCH', headers: { 'If-Match': `"${version}"` }, body: update }
+    );
   }
 
   async getModelConfiguration(query: import('../routes/site/site-model-configuration').SiteModelConfigurationQuery) {

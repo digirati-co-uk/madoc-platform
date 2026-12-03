@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import { generateId } from '../../helpers/generate-id';
 import { isEntityList } from '../../helpers/is-entity';
 import { Revisions } from '../../editor/stores/revisions';
 import { useModelTranslation } from '../../hooks/use-model-translation';
@@ -13,101 +13,19 @@ import { ProfileProvider, useSlotContext } from '../components/EditorSlots';
 import { useCurrentEntity } from './use-current-entity';
 import { useTwoLevelInlineMode } from './use-two-level-inline-mode';
 
-const NewInstanceContainer = styled.div`
-  margin-bottom: 1em;
-`;
+const addNewInstanceClasses =
+  'h-[2em] cursor-pointer rounded-[1.25em] border-2 border-transparent bg-[#e8edff] px-[1em] text-[0.9em] leading-[calc(2em-4px)] text-black/60 hover:border-[#4265e9] focus:border-[#4265e9] focus:outline-none';
+const emptyAddInstanceClasses =
+  'min-h-11 w-full cursor-pointer rounded-lg border-[1.5px] border-dashed border-[#cfd7ec] bg-[#f8faff] px-[0.8em] py-[0.5em] text-center text-[0.92em] font-medium text-[#49526c] hover:border-[#98a7d9] hover:bg-[#f2f6ff] focus:border-[#98a7d9] focus:bg-[#f2f6ff] focus:outline-none focus:ring-2 focus:ring-[#4265e9]/15';
 
-const AddNewInstance = styled.button`
-  background: #e8edff;
-  color: rgba(0, 0, 0, 0.6);
-  font-size: 0.9em;
-  border-radius: 1.25em;
-  height: 2em;
-  line-height: calc(2em - 4px);
-  padding: 0 1em;
-  border: 2px solid transparent;
-  cursor: pointer;
-
-  &:hover,
-  &:focus {
-    border: 2px solid #4265e9;
-  }
-
-  &:focus {
-    outline: none;
-  }
-`;
-
-const EmptyAddInstance = styled.button`
-  width: 100%;
-  min-height: 2.75rem;
-  border: 1.5px dashed #cfd7ec;
-  border-radius: 8px;
-  background: #f8faff;
-  color: #49526c;
-  font-size: 0.92em;
-  font-weight: 500;
-  cursor: pointer;
-  text-align: center;
-  padding: 0.5em 0.8em;
-
-  &:hover,
-  &:focus {
-    border-color: #98a7d9;
-    background: #f2f6ff;
-  }
-
-  &:focus {
-    outline: none;
-    box-shadow: 0 0 0 2px rgba(66, 101, 233, 0.15);
-  }
-`;
-
-const CompactFieldItem = styled.div`
-  position: relative;
-  padding-top: 0.2em;
-`;
-
-const CompactRemoveButton = styled.button`
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 6px;
-  border: 1px solid #d2d9eb;
-  background: #fff;
-  color: #7c4350;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 3;
-
-  &:hover,
-  &:focus {
-    border-color: #cc8a97;
-    color: #963445;
-    background: #fff2f4;
-  }
-
-  &:focus {
-    outline: none;
-    box-shadow: 0 0 0 2px rgba(66, 101, 233, 0.2);
-  }
-
-  svg {
-    width: 1em;
-    height: 1em;
-  }
-`;
-
-const CompactInlineEntityList: React.FC<{
+interface CompactInlineEntityListProps {
   property: string;
   documents: Array<CaptureModel['document']>;
   path: [string, string, boolean?][];
   profile?: string;
-}> = ({ property, documents, path, profile }) => {
+}
+
+function CompactInlineEntityList({ property, documents, path, profile }: CompactInlineEntityListProps) {
   const Slots = useSlotContext();
   const { configuration } = Slots;
   const { t } = useTranslation();
@@ -117,48 +35,35 @@ const CompactInlineEntityList: React.FC<{
     removeInstance: a.removeInstance,
   }));
   const firstEntity = documents[0];
-  const allowMultiple = !!firstEntity?.allowMultiple;
-  const maxMultiple = firstEntity?.maxMultiple;
-  const [hiddenEntityIds, setHiddenEntityIds] = useState<string[]>(() => {
-    if (allowMultiple && documents.length === 1 && documents[0] && isEntityEmpty(documents[0])) {
-      return [documents[0].id];
-    }
-    return [];
-  });
-
-  const visibleDocuments = useMemo(
-    () => documents.filter(doc => hiddenEntityIds.indexOf(doc.id) === -1),
-    [documents, hiddenEntityIds]
+  const [hiddenEntityId, setHiddenEntityId] = useState<string | undefined>(() =>
+    firstEntity?.allowMultiple && documents.length === 1 && !firstEntity.selector?.state && isEntityEmpty(firstEntity)
+      ? firstEntity.id
+      : undefined
   );
-  const restorableIds = useMemo(
-    () => hiddenEntityIds.filter(id => documents.some(doc => doc.id === id)),
-    [documents, hiddenEntityIds]
-  );
-  const canCreateAnother = configuration.allowEditing && allowMultiple
-    ? maxMultiple
-      ? maxMultiple > documents.length
-      : true
-    : false;
-  const canAdd = restorableIds.length > 0 || canCreateAnother;
-  const canRemove = configuration.allowEditing && allowMultiple;
-  const entityLabel = firstEntity?.label || 'Item';
+  const entityPath = useMemo(() => path.map(([term, id]): [string, string] => [term, id]), [path]);
 
   if (!firstEntity) {
     return null;
   }
+
+  const { allowMultiple, maxMultiple } = firstEntity;
+  const hasHiddenPlaceholder = documents.length === 1 && firstEntity.id === hiddenEntityId;
+  const visibleDocuments = hasHiddenPlaceholder ? [] : documents;
+  const canCreateAnother =
+    configuration.allowEditing && allowMultiple ? (maxMultiple ? maxMultiple > documents.length : true) : false;
+  const canAdd = hasHiddenPlaceholder || canCreateAnother;
+  const canRemove = configuration.allowEditing && !!allowMultiple;
+  const entityLabel = firstEntity.label || 'Item';
 
   const onRemove = (id: string) => {
     if (!window.confirm(t('Remove {{label}}?', { label: tModel(entityLabel) }))) {
       return;
     }
 
-    if (visibleDocuments.length <= 1) {
-      setHiddenEntityIds(ids => (ids.indexOf(id) === -1 ? [...ids, id] : ids));
-      return;
-    }
-
     try {
-      removeInstance({ path: [...path, [property, id]] as any });
+      const replacementEntityId = documents.length === 1 ? generateId() : undefined;
+      removeInstance({ path: [...entityPath, [property, id]], replacementEntityId });
+      setHiddenEntityId(replacementEntityId);
     } catch (error) {
       console.error(error);
     }
@@ -169,14 +74,13 @@ const CompactInlineEntityList: React.FC<{
       return;
     }
 
-    if (restorableIds.length) {
-      const [firstIdToRestore] = restorableIds;
-      setHiddenEntityIds(ids => ids.filter(id => id !== firstIdToRestore));
+    if (hasHiddenPlaceholder) {
+      setHiddenEntityId(undefined);
       return;
     }
 
     if (canCreateAnother) {
-      createNewEntityInstance({ property, path: path as any });
+      createNewEntityInstance({ property, path: entityPath });
     }
   };
 
@@ -188,7 +92,7 @@ const CompactInlineEntityList: React.FC<{
               <Slots.InlineEntity
                 entity={doc}
                 property={property}
-                path={path as any}
+                path={path}
                 inlineMode="two-level"
                 canRemove={canRemove}
                 onRemove={() => onRemove(doc.id)}
@@ -198,28 +102,30 @@ const CompactInlineEntityList: React.FC<{
           ))
         : null}
       {canAdd ? (
-        <NewInstanceContainer>
+        <div className="mb-[1em]">
           {visibleDocuments.length ? (
-            <AddNewInstance type="button" onClick={onAdd}>
+            <button className={addNewInstanceClasses} type="button" onClick={onAdd}>
               {t('Add another {{label}}', { label: tModel(entityLabel) })}
-            </AddNewInstance>
+            </button>
           ) : (
-            <EmptyAddInstance type="button" onClick={onAdd}>
+            <button className={emptyAddInstanceClasses} type="button" onClick={onAdd}>
               {t('+ Add {{label}}', { label: tModel(entityLabel) })}
-            </EmptyAddInstance>
+            </button>
           )}
-        </NewInstanceContainer>
+        </div>
       ) : null}
     </>
   );
-};
+}
 
-const CompactInlineFieldList: React.FC<{
+interface CompactInlineFieldListProps {
   property: string;
   fields: Array<BaseField>;
   path: [string, string, boolean?][];
   profile?: string;
-}> = ({ property, fields, path, profile }) => {
+}
+
+function CompactInlineFieldList({ property, fields, path, profile }: CompactInlineFieldListProps) {
   const Slots = useSlotContext();
   const { configuration } = Slots;
   const { t } = useTranslation();
@@ -246,11 +152,9 @@ const CompactInlineFieldList: React.FC<{
     () => hiddenFieldIds.filter(id => fields.some(field => field.id === id)),
     [fields, hiddenFieldIds]
   );
-  const canCreateAnother = configuration.allowEditing && allowMultiple
-    ? maxMultiple
-      ? maxMultiple > fields.length
-      : true
-    : false;
+  const fieldPath = useMemo(() => path.map(([term, id]): [string, string] => [term, id]), [path]);
+  const canCreateAnother =
+    configuration.allowEditing && allowMultiple ? (maxMultiple ? maxMultiple > fields.length : true) : false;
   const canAdd = restorableIds.length > 0 || canCreateAnother;
   const canRemove = configuration.allowEditing && allowMultiple;
   const fieldLabel = firstField?.label || 'Item';
@@ -270,7 +174,7 @@ const CompactInlineFieldList: React.FC<{
     }
 
     try {
-      removeInstance({ path: [...path, [property, id]] as any });
+      removeInstance({ path: [...fieldPath, [property, id]] });
     } catch (error) {
       console.error(error);
     }
@@ -288,7 +192,7 @@ const CompactInlineFieldList: React.FC<{
     }
 
     if (canCreateAnother) {
-      createNewFieldInstance({ property, path: path as any });
+      createNewFieldInstance({ property, path: fieldPath });
     }
   };
 
@@ -297,9 +201,10 @@ const CompactInlineFieldList: React.FC<{
       {visibleFields.length
         ? visibleFields.map(field => (
             <ProfileProvider key={field.revises || field.id} profile={field.profile || profile}>
-              <CompactFieldItem>
+              <div className="relative pt-[0.2em]">
                 {canRemove ? (
-                  <CompactRemoveButton
+                  <button
+                    className="absolute right-0 top-0 z-[3] inline-flex size-7 cursor-pointer items-center justify-center rounded-md border border-[#d2d9eb] bg-white text-[#7c4350] hover:border-[#cc8a97] hover:bg-[#fff2f4] hover:text-[#963445] focus:border-[#cc8a97] focus:bg-[#fff2f4] focus:text-[#963445] focus:outline-none focus:ring-2 focus:ring-[#4265e9]/20 [&>svg]:size-[1em]"
                     type="button"
                     aria-label={t('Remove {{label}}', { label: tModel(field.label || fieldLabel) })}
                     onClick={event => {
@@ -308,34 +213,34 @@ const CompactInlineFieldList: React.FC<{
                     }}
                   >
                     <DeleteForeverIcon />
-                  </CompactRemoveButton>
+                  </button>
                 ) : null}
                 <Slots.FieldInstance
                   field={field}
                   property={property}
-                  path={path as any}
+                  path={fieldPath}
                   hideHeader={visibleFields.length > 1}
                 />
-              </CompactFieldItem>
+              </div>
             </ProfileProvider>
           ))
         : null}
       {canAdd ? (
-        <NewInstanceContainer>
+        <div className="mb-[1em]">
           {visibleFields.length ? (
-            <AddNewInstance type="button" onClick={onAdd}>
+            <button className={addNewInstanceClasses} type="button" onClick={onAdd}>
               {t('Add another {{label}}', { label: tModel(fieldLabel) })}
-            </AddNewInstance>
+            </button>
           ) : (
-            <EmptyAddInstance type="button" onClick={onAdd}>
+            <button className={emptyAddInstanceClasses} type="button" onClick={onAdd}>
               {t('+ Add {{label}}', { label: tModel(fieldLabel) })}
-            </EmptyAddInstance>
+            </button>
           )}
-        </NewInstanceContainer>
+        </div>
       ) : null}
     </>
   );
-};
+}
 
 export function useInlineProperties(
   property: string,
@@ -360,7 +265,7 @@ export function useInlineProperties(
     const documents = propertyList as Array<CaptureModel['document']>;
 
     if (twoLevelInlineMode) {
-      return <CompactInlineEntityList property={property} documents={documents} path={path as any} profile={entity.profile} />;
+      return <CompactInlineEntityList property={property} documents={documents} path={path} profile={entity.profile} />;
     }
 
     return documents.map((doc, n) => (
@@ -410,7 +315,7 @@ export function useInlineProperties(
     const fields = propertyList as Array<BaseField>;
 
     if (twoLevelInlineMode) {
-      return <CompactInlineFieldList property={property} fields={fields} path={path as any} profile={entity.profile} />;
+      return <CompactInlineFieldList property={property} fields={fields} path={path} profile={entity.profile} />;
     }
 
     if (!Slots.configuration.allowEditing) {

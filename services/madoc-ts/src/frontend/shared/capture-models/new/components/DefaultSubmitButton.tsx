@@ -10,7 +10,11 @@ import { Revisions } from '../../editor/stores/revisions';
 import { useDeselectRevision } from '../hooks/use-deselect-revision';
 import { EditorRenderingConfig, useSlotContext } from './EditorSlots';
 
-export const DefaultSubmitButton: EditorRenderingConfig['SubmitButton'] = ({ afterSave, canSubmit = true }) => {
+export const DefaultSubmitButton: EditorRenderingConfig['SubmitButton'] = ({
+  afterSave,
+  canSubmit = true,
+  validationMessage,
+}) => {
   const { t } = useTranslation();
   const routeContext = useRouteContext();
   const Slots = useSlotContext();
@@ -59,6 +63,7 @@ export const DefaultSubmitButton: EditorRenderingConfig['SubmitButton'] = ({ aft
 
   return (
     <div style={{ padding: '0.5em 1em' }}>
+      {validationMessage}
       {showSaveForLaterAlongsideSubmit && !disableSaveForLater && status === 'error' ? (
         <div role="alert" style={{ color: '#c74158', marginBottom: '0.5em' }}>
           {t('Error - Unable to save your submission')}
