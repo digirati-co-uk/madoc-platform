@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { getBotType } from '../../../../automation/utils/get-bot-type';
-import { User } from '../../../../extensions/site-manager/types';
+import type { AdminUserListEntry } from '../../../../extensions/site-manager/types';
+import { TWO_FACTOR_POLICY_SECTION_ID } from '../../../../types/two-factor';
+import { TwoFactorEnrollment } from '../../molecules/TwoFactorEnrollment';
 import { TimeAgo } from '../../../shared/atoms/TimeAgo';
 import { Tag } from '../../../shared/capture-models/editor/atoms/Tag';
 import { Button, ButtonRow } from '../../../shared/navigation/Button';
@@ -9,7 +11,7 @@ import { SimpleTable } from '../../../shared/layout/SimpleTable';
 import { SuccessMessage } from '../../../shared/callouts/SuccessMessage';
 import { WidePage } from '../../../shared/layout/WidePage';
 import { usePaginatedData } from '../../../shared/hooks/use-data';
-import { useUser } from '../../../shared/hooks/use-site';
+import { useSite, useUser } from '../../../shared/hooks/use-site';
 import { serverRendererFor } from '../../../shared/plugins/external/server-renderer-for';
 import { HrefLink } from '../../../shared/utility/href-link';
 import { AdminHeader } from '../../molecules/AdminHeader';
@@ -23,7 +25,7 @@ import { useLocationState } from '../../../shared/hooks/use-location-state';
 import { SortableTableHeader } from '../../../shared/layout/SortableTableHeader';
 import { Input } from '../../../shared/form/Input';
 
-export const columns: ColumnDef<User>[] = [
+export const columns: ColumnDef<AdminUserListEntry>[] = [
   {
     accessorKey: 'id',
     header: 'ID',
@@ -62,6 +64,12 @@ export const columns: ColumnDef<User>[] = [
     cell: info => <Tag>{info.getValue() as string}</Tag>,
   },
   {
+    accessorKey: 'twoFactorEnabled',
+    header: () => <abbr title="Two-factor authentication">2FA status</abbr>,
+    enableSorting: false,
+    cell: ({ row }) => <TwoFactorEnrollment enabled={row.original.twoFactorEnabled} />,
+  },
+  {
     id: 'automated',
     header: 'Automated',
     cell: info => {
@@ -72,7 +80,7 @@ export const columns: ColumnDef<User>[] = [
 ];
 
 export const ListUsers: React.FC = () => {
-  const { data } = usePaginatedData<{ users: User[]; pagination: _Pagination }>(ListUsers);
+  const { data } = usePaginatedData<{ users: AdminUserListEntry[]; pagination: _Pagination }>(ListUsers);
   const [
     query,
     setQuery,
@@ -84,6 +92,7 @@ export const ListUsers: React.FC = () => {
 
 
   const currentUser = useUser();
+  const site = useSite();
   const navigate = useNavigate();
   const [userDeleted, setUserDeleted] = useState(false);
 
@@ -145,12 +154,15 @@ export const ListUsers: React.FC = () => {
         </ErrorMessage>
       )}
       <WidePage>
-        <ButtonRow>
+        <ButtonRow className="flex-wrap gap-y-2">
           <Button as={HrefLink} href={`/global/users/create`}>
             Create user
           </Button>
           <Button as={HrefLink} href={`/global/users/create-bot`}>
             Create bot
+          </Button>
+          <Button as="a" href={`/s/${encodeURIComponent(site.slug)}/security#${TWO_FACTOR_POLICY_SECTION_ID}`}>
+            Two-factor authentication policy
           </Button>
           <ItemFilter
             type="radio"
@@ -191,7 +203,7 @@ export const ListUsers: React.FC = () => {
             selected={activeFilter ? [activeFilter] : []}
           />
 
-          <div className="px-3 w-full max-w-lg ml-auto">
+          <div className="ml-auto min-w-[12rem] max-w-lg flex-1 px-3">
             <Input
               value={query.search || ""}
               onChange={e => setQuery({ search: e.target.value })}

@@ -151,6 +151,13 @@ export type SiteUser = {
   config?: UserConfig | null;
 };
 
+interface TwoFactorListStatus {
+  twoFactorEnabled: boolean;
+}
+
+export type AdminUserListEntry = User & TwoFactorListStatus;
+export type AdminSiteUserListEntry = SiteUser & TwoFactorListStatus;
+
 export type CurrentUserWithScope = SiteUser & {
   twoFactorNotice?: TwoFactorNotice;
   scope: string[];

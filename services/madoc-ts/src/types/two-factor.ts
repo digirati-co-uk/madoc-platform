@@ -8,3 +8,5 @@ export interface TwoFactorSession {
 }
 
 export type TwoFactorNotice = 'enrol' | 'configured' | 'available';
+
+export const TWO_FACTOR_POLICY_SECTION_ID = 'installation-policy';

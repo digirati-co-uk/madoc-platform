@@ -2,7 +2,7 @@
 
 Madoc site admins and global admins can open **Account security** from their profile. After signing in, select **Set up authenticator**, scan the QR code or copy the setup key, then enter the current six-digit code. Save the recovery codes when Madoc displays them. Future sign-ins require an authenticator or recovery code.
 
-An enrolled global admin can select **Require 2FA for admins** in **Account security** within 15 minutes of verifying their authenticator. This applies across the installation. Unenrolled admins see an enrolment banner during their current session. Their next sign-in opens **Account security** with admin access paused until they enrol. A global admin with a recently verified authenticator can make enrolment optional again.
+The admin **Users** and **Site permissions** pages show who has enabled two-factor authentication. Open **Two-factor authentication policy** from the **Users** page to find the installation policy. An enrolled global admin can select **Require 2FA for admins** within 15 minutes of verifying their authenticator. This applies across the installation. Unenrolled admins see an enrolment banner during their current session. Their next sign-in opens **Account security** with admin access paused until they enrol. A global admin with a recently verified authenticator can make enrolment optional again.
 
 One recovery code restores access to **Account security** and starts a fresh enrolment. Recovery revokes the old authenticator, its remaining recovery codes, and existing sessions. When enrolment is optional, an enrolled admin can also remove their authenticator using a current code.
 

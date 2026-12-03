@@ -4,6 +4,8 @@ import cache from 'memory-cache';
 import { DatabasePoolConnectionType, DatabaseTransactionConnectionType, NotFoundError, sql } from 'slonik';
 import { v4 } from 'uuid';
 import {
+  AdminSiteUserListEntry,
+  AdminUserListEntry,
   CreateSiteRequest,
   CurrentUserWithScope,
   LegacySiteRow,
@@ -80,6 +82,17 @@ import { validateEmail } from '../utility/validate-email';
  *
  */
 
+const userTwoFactorEnrollment = sql`
+  exists (
+    select 1 from user_two_factor factor
+    where factor.user_id = u.id and factor.secret is not null
+  ) as "twoFactorEnabled"
+`;
+
+/**
+ * @deprecated
+ * This will be phased out when we work on SSO.
+ */
 export class SiteUserRepository extends BaseRepository {
   constructor(postgres: DatabasePoolConnectionType | DatabaseTransactionConnectionType) {
     super(postgres);
@@ -199,9 +212,9 @@ export class SiteUserRepository extends BaseRepository {
       // Build ORDER BY clause
       const orderBy = sql.identifier([sort]);
 
-      return sql<UserRowWithoutPassword>`
-        select id, email, name, created, modified, role, is_active, automated, config
-          from "user"
+      return sql<UserRowWithoutPassword & Pick<AdminUserListEntry, 'twoFactorEnabled'>>`
+        select id, email, name, created, modified, role, is_active, automated, config, ${userTwoFactorEnrollment}
+          from "user" u
           ${whereClause}
           ORDER BY ${orderBy} ${direction === 'asc' ? sql`ASC` : sql`DESC`}
           limit ${perPage} offset ${(page - 1) * perPage}
@@ -265,8 +278,9 @@ export class SiteUserRepository extends BaseRepository {
       where is_active = true and email = ${email}
     `,
 
-    getSiteUsers: (siteId: number) => sql<SiteUser>`
-      select u.id, u.name, u.role, u.automated, sp.role as site_role from "user" u
+    getSiteUsers: (siteId: number) => sql<AdminSiteUserListEntry>`
+      select u.id, u.name, u.role, u.automated, sp.role as site_role, ${userTwoFactorEnrollment}
+      from "user" u
         left join site_permission sp on u.id = sp.user_id
       where sp.site_id = ${siteId}
     `,
@@ -1003,7 +1017,7 @@ export class SiteUserRepository extends BaseRepository {
     );
   }
 
-  async getSiteUsers(siteId: number): Promise<readonly SiteUser[]> {
+  async getSiteUsers(siteId: number): Promise<readonly AdminSiteUserListEntry[]> {
     return await this.connection.any(SiteUserRepository.query.getSiteUsers(siteId));
   }
 
@@ -1127,10 +1141,9 @@ export class SiteUserRepository extends BaseRepository {
     perPage = 50,
     filters: { role?: string; status?: string; roles?: string[]; automated?: boolean; search?: string } = {},
     sort: string = 'id'
-  ) {
-    return (await this.connection.any(SiteUserRepository.query.getAllUsers(page || 1, perPage, filters, sort))).map(
-      SiteUserRepository.mapUser
-    );
+  ): Promise<AdminUserListEntry[]> {
+    const users = await this.connection.any(SiteUserRepository.query.getAllUsers(page || 1, perPage, filters, sort));
+    return users.map(row => ({ ...SiteUserRepository.mapUser(row), twoFactorEnabled: row.twoFactorEnabled }));
   }
 
   /**
