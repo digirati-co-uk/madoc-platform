@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reject stale sessions for missing or inactive users on admin pages and allow signing in again.
 - Let editors remove or restore the breadcrumbs and visible title independently on custom pages. ([MAD-1591](https://digirati.atlassian.net/browse/MAD-1591), [MAD-1558](https://digirati.atlassian.net/browse/MAD-1558))
 - Fixed project collection listings showing a single manifest as a collection. Collection administration also rejects manifest IDs. ([MAD-1604](https://digirati.atlassian.net/browse/MAD-1604))
+- Shortened oversized IIIF metadata during import and showed a warning while allowing the import to complete. ([MAD-1583](https://digirati.atlassian.net/browse/MAD-1583))
 - Fixed navigation and reloads on later pages of manifest import history. ([MAD-1601](https://digirati.atlassian.net/browse/MAD-1601))
 - Enforced the project’s review lock on the submitted canvas while keeping other canvases in the manifest available. ([MAD-1605](https://digirati.atlassian.net/browse/MAD-1605))
 - Fixed the Show and Hide manifests labels on the standard and tabular reviewer dashboards. ([MAD-1615](https://digirati.atlassian.net/browse/MAD-1615))
