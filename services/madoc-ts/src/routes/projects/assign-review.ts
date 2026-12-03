@@ -3,6 +3,7 @@ import { RouteMiddleware } from '../../types/route-middleware';
 import { api } from '../../gateway/api.server';
 import { optionalUserWithScope } from '../../utility/user-with-scope';
 import { RequestError } from '../../utility/errors/request-error';
+import type { CrowdsourcingReview } from '../../gateway/tasks/crowdsourcing-review';
 import type { CrowdsourcingTask } from '../../gateway/tasks/crowdsourcing-task';
 import { parseUrn } from '../../utility/parse-urn';
 import { hasTabularFlaggedCells } from '../../utility/tabular-flags';
@@ -16,13 +17,13 @@ export const assignReview: RouteMiddleware<
   const { siteId } = optionalUserWithScope(context, ['site.admin']);
   const { id } = context.params;
   const task_id = context.requestBody?.task_id;
-  const userApi = api.asUser({ siteId });
-
   if (!task_id) {
     throw new RequestError('Invalid task.');
   }
+  const userApi = api.asUser({ siteId }, {}, true);
+  context.disposableApis.push(userApi);
   const project = await userApi.getProject(id);
-  const task = await userApi.getTaskById(task_id);
+  const task = await userApi.getTask<CrowdsourcingReview>(task_id, { all: true, assignee: true });
 
   if (task.root_task !== project.task_id) {
     throw new RequestError('Task is not part of project');
@@ -41,8 +42,10 @@ export const assignReview: RouteMiddleware<
       detail: true,
     });
 
+    // The creation event can arrive before the first contribution links itself back to this review.
+    const firstContribution = task.parameters?.[0];
     const ready = crowdsourcingTasks.tasks.filter(
-      t => t.status > 1 && t.status !== 4 && t.status !== 3 && t.state.reviewTask === task.id
+      t => t.status === 2 && (t.state.reviewTask === task.id || (!t.state.reviewTask && t.id === firstContribution))
     );
 
     for (const item of ready) {
@@ -74,7 +77,7 @@ export const assignReview: RouteMiddleware<
     user => (!hasPool || reviewerPool?.includes(user.id)) && (!hasFlaggedSubmissions || !user.automated)
   );
   const parent =
-    task.parent_task && task.parent_task !== project.task_id ? await userApi.getTaskById(task.parent_task) : undefined;
+    task.parent_task && task.parent_task !== project.task_id ? await userApi.getTask(task.parent_task, { all: true, assignee: true }) : undefined;
   const subject = parseUrn(task.subject);
   const manifest =
     subject?.type === 'manifest' ? subject : parseUrn(task.subject_parent || parent?.subject_parent || '');
@@ -103,7 +106,7 @@ export const assignReview: RouteMiddleware<
     if (manifestSubject) {
       // The assignment itself is the durable record. Renewed or concurrent queue jobs
       // read it under the same project/manifest lock before choosing another reviewer.
-      const current = await userApi.getTask(task.id, { assignee: true });
+      const current = await userApi.getTask(task.id, { all: true, assignee: true });
       const currentAssignee = current.assignee && !current.assignee.is_service && parseUrn(current.assignee.id);
       if (currentAssignee && currentAssignee.type === 'user') {
         return { user: currentAssignee, reason: 'This review already has an assignee.' };
@@ -138,8 +141,9 @@ export const assignReview: RouteMiddleware<
     }
 
     if (!hasPool && !hasFlaggedSubmissions && parent?.assignee && !parent.assignee.is_service) {
-      await userApi.assignUserToTask(task.id, { id: parent.assignee.id, name: parent.assignee.name });
-      return { user: parent.assignee, reason: 'Parent task is assigned to this user.' };
+      const assignee = parseUrn(parent.assignee.id);
+      const user = assignee?.type === 'user' ? await getAvailableUser(assignee.id) : undefined;
+      if (user) return assign(user, 'Parent task is assigned to this user.');
     }
 
     const candidate = pool[Math.floor(Math.random() * pool.length)];
@@ -163,11 +167,13 @@ export const assignReview: RouteMiddleware<
     const admins = (await context.siteManager.getUsersByRoles(siteId, ['admin'])).filter(
       user => !hasFlaggedSubmissions || !user.automated
     );
-    const creator = await context.siteManager.getSiteCreator(siteId);
+    if (!admins.length) return { user: null, reason: 'No eligible reviewers are available.' };
+    const creator = await context.siteManager.getSiteCreator(siteId).catch(error => {
+      if (!(error instanceof NotFoundError)) throw error;
+      return undefined;
+    });
     const fallback = admins.find(user => user.id === creator?.id) || admins[0];
-    if (fallback) return assign(fallback, 'Unable to find a reviewer, falling back to a site admin.');
-
-    return { user: null, reason: 'No eligible reviewers are available.' };
+    return assign(fallback, 'Unable to find a reviewer, falling back to a site admin.');
   };
 
   context.response.body = manifestSubject

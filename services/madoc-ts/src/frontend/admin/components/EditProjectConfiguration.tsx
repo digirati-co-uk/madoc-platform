@@ -1,3 +1,4 @@
+import deepmerge from 'deepmerge';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProjectConfigurationNEW } from '../../../types/schemas/project-configuration';
@@ -16,6 +17,8 @@ import {
   ProjectConfigSearch,
 } from '../../shared/configuration/site-config';
 import { useShortMessage } from '../../shared/hooks/use-short-message';
+import { ContributionSettings, ContributionSettingsRef } from '../features/contribution-settings/ContributionSettings';
+import { contributionSettingsLocks, omitLockedSettings } from '../utility/configuration-locks';
 import { Button, ButtonRow } from '../../shared/navigation/Button';
 import { AccordionItem, AccordionContainer, useAccordionItems } from '../../shared/navigation/Accordion';
 import { InterfaceIcon } from '../../shared/icons/InterfaceIcon';
@@ -45,11 +48,12 @@ export function EditProjectConfiguration(props: EditProjectConfigurationProps) {
   const reviewRef = useRef<EditorShorthandCaptureModelRef>(null);
   const interfaceRef = useRef<EditorShorthandCaptureModelRef>(null);
   const searchRef = useRef<EditorShorthandCaptureModelRef>(null);
-  const contributionsRef = useRef<EditorShorthandCaptureModelRef>(null);
+  const contributionsRef = useRef<ContributionSettingsRef>(null);
   const otherRef = useRef<EditorShorthandCaptureModelRef>(null);
   const [importedConfig, setImportedConfig] = useState<ProjectConfigurationNEW>();
 
   const { scrollToTop } = useAdminLayout();
+  const locks = contributionSettingsLocks(props.immutableFields);
   const projectConfiguration = importedConfig || props.configuration;
   const updateKey = importedConfig ? JSON.stringify(importedConfig) : props.updateKey;
   const isProject = props.configurationScope === 'project';
@@ -65,11 +69,18 @@ export function EditProjectConfiguration(props: EditProjectConfigurationProps) {
       ...(reviewerPoolRef.current?.getData() || {}),
       ...(interfaceRef.current?.getData() || {}),
       ...(searchRef.current?.getData() || {}),
-      ...(contributionsRef.current?.getData() || {}),
       ...(otherRef.current?.getData() || {}),
     };
 
-    await props.onSave(config);
+    const updates = deepmerge.all<Record<string, unknown>>(
+      [importedConfig || {}, config, contributionsRef.current?.getData() || {}],
+      { arrayMerge: (_current, next) => next }
+    );
+    await props.onSave(
+      deepmerge.all<ProjectConfigurationNEW>([props.configuration, omitLockedSettings(updates, locks)], {
+        arrayMerge: (_current, next) => next,
+      })
+    );
     setImportedConfig(undefined);
     setDidSave();
     scrollToTop();
@@ -83,7 +94,7 @@ export function EditProjectConfiguration(props: EditProjectConfigurationProps) {
         key={props.updateKey}
         configuration={projectConfiguration}
         scope={props.configurationScope}
-        immutableFields={props.immutableFields}
+        immutableFields={locks}
         onImport={setImportedConfig}
       />
 
@@ -111,7 +122,7 @@ export function EditProjectConfiguration(props: EditProjectConfigurationProps) {
             key={updateKey}
             ref={interfaceRef}
             searchLabel={t('Search configuration')}
-            immutableFields={props.immutableFields}
+            immutableFields={locks}
             data={projectConfiguration}
             template={ProjectConfigInterface}
           />
@@ -129,7 +140,7 @@ export function EditProjectConfiguration(props: EditProjectConfigurationProps) {
           <EditShorthandCaptureModel
             key={updateKey}
             ref={searchRef}
-            immutableFields={props.immutableFields}
+            immutableFields={locks}
             data={projectConfiguration}
             template={ProjectConfigSearch}
           />
@@ -147,7 +158,7 @@ export function EditProjectConfiguration(props: EditProjectConfigurationProps) {
           <EditShorthandCaptureModel
             key={updateKey}
             ref={contributionsRef}
-            immutableFields={props.immutableFields}
+            immutableFields={locks}
             data={projectConfiguration}
             template={contributionsTemplate}
           />
@@ -165,7 +176,7 @@ export function EditProjectConfiguration(props: EditProjectConfigurationProps) {
           <EditShorthandCaptureModel
             key={updateKey}
             ref={reviewRef}
-            immutableFields={props.immutableFields}
+            immutableFields={locks}
             data={projectConfiguration}
             template={isProject ? projectReviewTemplate : ProjectConfigReview}
           />
@@ -196,7 +207,7 @@ export function EditProjectConfiguration(props: EditProjectConfigurationProps) {
           <EditShorthandCaptureModel
             key={updateKey}
             ref={otherRef}
-            immutableFields={props.immutableFields}
+            immutableFields={locks}
             data={projectConfiguration}
             template={ProjectConfigOther}
           />

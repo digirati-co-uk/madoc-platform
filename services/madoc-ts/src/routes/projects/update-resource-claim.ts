@@ -45,7 +45,11 @@ export const updateResourceClaim: RouteMiddleware<
       throw new NotFound();
     }
 
-    const config = await userApi.getProjectConfiguration(project.id, siteUrn);
+    const config = await userApi.getProjectConfiguration(
+      project.id,
+      siteUrn,
+      context.externalConfig.defaultSiteConfiguration
+    );
     if (config.modelPageOptions?.preventContributionAfterSubmission) {
       throw new RequestError('Cannot update task in review');
     }

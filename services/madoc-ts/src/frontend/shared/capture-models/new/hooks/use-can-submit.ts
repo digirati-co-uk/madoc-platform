@@ -18,48 +18,26 @@ export function selectorBlocksSubmission(fieldOrEntity: BaseField | CaptureModel
   return isEntity(fieldOrEntity) || !!fieldOrEntity.required || !isEmptyFieldList([fieldOrEntity]);
 }
 
-export function useCanSubmit() {
-  const selectorsToValidate: Array<BaseField | CaptureModel['document']> = [];
-  const requiredFieldsToValidate: any[] = [];
+export function getSubmissionValidation(document?: CaptureModel['document'] | null, revisionId?: string) {
+  let missingRequiredFields = false;
+  let missingRequiredRegions = false;
 
+  // Validate the top-level properties of the model root being edited.
+  for (const property of Object.values(document?.properties ?? {})) {
+    for (const item of property ?? []) {
+      if (item.required && (isEntity(item) || !item.value)) {
+        missingRequiredFields = true;
+      }
+      if (selectorBlocksSubmission(item, revisionId)) {
+        missingRequiredRegions = true;
+      }
+    }
+  }
+
+  return { missingRequiredFields, missingRequiredRegions };
+}
+
+export function useSubmissionValidation() {
   const revision = Revisions.useStoreState(state => state.currentRevision);
-
-  const revisionDocument = revision && revision.document ? revision.document : null;
-  const properties =
-    revisionDocument && revisionDocument.type === 'entity' ? Object.keys(revisionDocument.properties) : [];
-
-  // Strategy for can submit.
-  // 1. Find the top-level we are editing - unrolled entity/model root
-  // 2. Create a list of selectors
-  // 3. Make sure they are all valid.
-  // 4. Make sure fields and selectors that are required have a value
-  if (revisionDocument) {
-    for (const property of properties) {
-      const fieldOrEntity = revisionDocument.properties[property];
-      if (fieldOrEntity && fieldOrEntity.length) {
-        for (const singleFieldOrEntity of fieldOrEntity) {
-          if (singleFieldOrEntity.required) {
-            requiredFieldsToValidate.push(singleFieldOrEntity);
-          }
-          if (singleFieldOrEntity.selector) {
-            selectorsToValidate.push(singleFieldOrEntity);
-          }
-        }
-      }
-    }
-  }
-
-  if (revision) {
-    for (const fieldOrEntity of selectorsToValidate) {
-      if (selectorBlocksSubmission(fieldOrEntity, revision.revision.id)) {
-        return false;
-      }
-    }
-    for (const field of requiredFieldsToValidate) {
-      if (!field.value || field.value === '') {
-        return false;
-      }
-    }
-  }
-  return true;
+  return getSubmissionValidation(revision?.document, revision?.revision.id);
 }

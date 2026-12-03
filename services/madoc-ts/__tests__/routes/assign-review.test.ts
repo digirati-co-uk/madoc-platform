@@ -1,6 +1,11 @@
 /** @jest-environment node */
 import { api } from '../../src/gateway/api.server';
 import { assignReview } from '../../src/routes/projects/assign-review';
+import {
+  serializeTabularCellFlags,
+  TABULAR_CELL_FLAGS_PROPERTY,
+} from '../../src/frontend/shared/utility/tabular-cell-flags';
+import type { CrowdsourcingTask } from '../../src/gateway/tasks/crowdsourcing-task';
 import type { BaseTask } from '../../src/gateway/tasks/base-task';
 import type { ProjectConfiguration } from '../../src/types/schemas/project-configuration';
 
@@ -33,16 +38,21 @@ function setup(overrides: Partial<ProjectConfiguration> = {}) {
     const target = tasks.find(t => t.id === id);
     if (target) target.assignee = assignee;
   });
+  const contributions: Array<Pick<CrowdsourcingTask, 'id' | 'status' | 'state'>> = [];
+  const getCaptureModelRevision = jest.fn();
   const getTasks = jest.fn(
     async (_page: number, query: { subject?: string; subject_parent?: string; type: string }) => ({
-      tasks: tasks.filter(
-        t =>
-          t.type === query.type &&
-          (query.subject_parent ? t.subject_parent === query.subject_parent : t.subject === query.subject)
-      ),
+      tasks:
+        query.type === 'crowdsourcing-task'
+          ? contributions
+          : tasks.filter(
+              t =>
+                t.type === query.type &&
+                (query.subject_parent ? t.subject_parent === query.subject_parent : t.subject === query.subject)
+            ),
     })
   );
-  const userApi = { getProject, getTask, getTaskById: getTask, getTasks, assignUserToTask };
+  const userApi = { getProject, getTask, getTasks, assignUserToTask, getCaptureModelRevision };
   jest.mocked(api.asUser).mockReturnValue(userApi as unknown as ReturnType<typeof api.asUser>);
   const siteManager = {
     getUsersByRoles: jest.fn(async () => [reviewer, otherReviewer, automated]),
@@ -60,6 +70,8 @@ function setup(overrides: Partial<ProjectConfiguration> = {}) {
   return {
     task,
     tasks,
+    contributions,
+    getCaptureModelRevision,
     siteManager,
     assignUserToTask,
     getTasks,
@@ -70,6 +82,7 @@ function setup(overrides: Partial<ProjectConfiguration> = {}) {
         params: { id: '4' },
         state: { jwt: { user: { id: 7 }, site: { id: 5 }, scope: ['site.admin'] } },
         requestBody: { task_id },
+        disposableApis: [],
         response: { body: undefined as unknown },
         connection: { transaction },
         siteManager,
@@ -136,4 +149,29 @@ test('keeps the legacy single custom reviewer when there is no named pool', asyn
 
   expect(await fixture.assign()).toMatchObject({ user: reviewer });
   expect(fixture.task.assignee?.id).toBe('urn:madoc:user:21');
+});
+
+test('skips an automated reviewer for a flagged contribution before its review link is saved', async () => {
+  const fixture = setup({ reviewerPool: [23, 22] });
+  fixture.task.parameters = ['contribution', 'canvas'];
+  fixture.task.parent_task = 'canvas-task';
+  fixture.contributions.push({
+    id: 'contribution',
+    status: 2,
+    state: { revisionId: 'flagged-revision' },
+  });
+  fixture.tasks.push({
+    ...canvasReview('bot-sibling', 14),
+    status: 3,
+    assignee: { id: 'urn:madoc:user:23' },
+  });
+  const flags = serializeTabularCellFlags({
+    '0:label': { rowIndex: 0, columnKey: 'label', flaggedAt: '2026-12-03T00:00:00Z' },
+  });
+  fixture.getCaptureModelRevision.mockResolvedValue({
+    document: { properties: { [TABULAR_CELL_FLAGS_PROPERTY]: [{ value: flags }] } },
+  });
+
+  expect(await fixture.assign()).toMatchObject({ user: { id: 22 } });
+  expect(fixture.getCaptureModelRevision).toHaveBeenCalledWith('flagged-revision');
 });

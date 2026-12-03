@@ -285,7 +285,7 @@ export class SiteUserRepository extends BaseRepository {
         from "user" u
           left join site_permission sp
               on u.id = sp.user_id
-        where sp.site_id = ${siteId}
+        where sp.site_id = ${siteId} and u.is_active = true
           ${q ? sql`and (u.email ilike ${query} or u.name ilike ${query})` : SQL_EMPTY}
           ${roles.length ? sql`and sp.role = ANY(${sql.array(roles, 'text')}) and sp.role is not null` : SQL_EMPTY}
         group by u.id, sp.user_id, sp.role limit 50

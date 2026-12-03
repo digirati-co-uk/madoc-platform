@@ -9,6 +9,7 @@ import { ApiClient } from '../api';
 import { fetchIiifResource } from './fetch-iiif-resource';
 import { getManifestImportChanges, getManifestImportResult } from './collection-import-helpers';
 import type { ManifestImportResult } from './collection-import-helpers';
+import { limitImportMetadata } from '../helpers/limit-import-metadata';
 
 export const type = 'madoc-collection-import';
 
@@ -36,6 +37,7 @@ export interface ImportCollectionTask extends BaseTask {
     skippedManifestIds?: string[];
     errorMessage?: string;
     isDuplicate?: boolean;
+    metadataTruncated?: boolean;
   };
 }
 
@@ -102,10 +104,13 @@ async function completeCollectionImport(
 ) {
   const [userId, siteId] = task.parameters;
   const userApi = api.asUser({ siteId, userId });
+  const metadataTruncated =
+    !!task.state.metadataTruncated ||
+    (task.subtasks || []).some(subtask => subtask.status === tasks.STATUS.DONE && subtask.state?.metadataTruncated);
 
   await userApi.updateCollectionStructure(task.state.resourceId as number, result.resourceIds);
   await api.updateTask(task.id, {
-    ...changeStatus('done', { state: { skippedManifestIds: result.skippedManifestIds } }),
+    ...changeStatus('done', { state: { skippedManifestIds: result.skippedManifestIds, metadataTruncated } }),
     status_text: result.skippedManifestIds.length ? 'done with skipped manifests' : status[tasks.STATUS.DONE],
   });
 
@@ -157,14 +162,12 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient) =
       const { targetManifestIds, targetCollectionIds } = getImportTargets(iiifCollection, manifestIds);
 
       // 2. Post request to /api/madoc/iiif/collection (type CreateCollection)
-      const response = await api.asUser({ userId, siteId }).createCollection(
-        {
-          id: iiifCollection.id,
-          label: iiifCollection.label || undefined,
-          summary: iiifCollection.summary || undefined,
-        },
-        task.id
-      );
+      const { resource: collection, metadataTruncated } = limitImportMetadata({
+        id: iiifCollection.id,
+        label: iiifCollection.label || undefined,
+        summary: iiifCollection.summary || undefined,
+      });
+      const response = await api.asUser({ userId, siteId }).createCollection(collection, task.id);
 
       const originalSubtasks = task.subtasks || [];
       const collectionsToCreate: ImportCollectionTask[] = [];
@@ -200,10 +203,11 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient) =
       await api.updateTask(
         task.id,
         changeStatus('waiting for manifests', {
-          name: iiifGetLabel(iiifCollection.label),
+          name: iiifGetLabel(collection.label),
           state: {
             resourceId: response.id,
             manifestIds: targetManifestIds,
+            metadataTruncated: metadataTruncated || !!task.state.metadataTruncated,
           },
         })
       );

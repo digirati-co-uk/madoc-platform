@@ -167,7 +167,10 @@ export type RevisionsModel = {
     { path: Array<[string, string]>; revisionId?: string; property: string }
   >;
   // Remove a field OR entity instance when provided with a path.
-  removeInstance: Action<RevisionsModel, { path: Array<[string, string]>; revisionId?: string }>;
+  removeInstance: Action<
+    RevisionsModel,
+    { path: Array<[string, string]>; revisionId?: string; replacementEntityId?: string }
+  >;
 
   // And some selector actions
   chooseSelector: Action<RevisionsModel, { selectorId: string }>;
