@@ -11,7 +11,7 @@ A project can offer a training video on its help page, open it from a header but
 
 The default header includes the replay button. A customized header slot needs a **Training video button** block added explicitly; enable that block's **Header button** setting if it should respect the project setting. The same button can be placed in other slots with project context. Projects without a valid video link show no button or automatic reminder.
 
-Site configuration supplies defaults for projects. An explicitly empty project help-page path disables the video for that project. Existing customized editor slots must include the canvas or manifest model editor block to show the automatic prompt.
+Site configuration supplies defaults for projects. Clearing a project's saved help-page path and saving disables its video, including when the site default is already empty. Choose **Use site default** and save to restore inheritance for an individual field. Existing customized editor slots must include the canvas or manifest model editor block to show the automatic prompt.
 
 ## Contributor experience
 

@@ -961,15 +961,22 @@ const PANEL_DEFINITIONS: SettingsPageDefinition[] = [
             id: 'trainingVideo.helpPage',
             label: 'Training video help page',
             binding: project('trainingVideoPage'),
+            explicitOverride: true,
             placeholder: '/help/my-project',
             help: "Path of the help page that holds this project's Training video block, for example /help/my-project. Leave empty for no training video.",
           },
           toggle(
             'trainingVideo.prompt',
             'Show the training video on the contribution page until the volunteer marks it as watched',
-            'trainingVideoOptions.showOnContributionPage'
+            'trainingVideoOptions.showOnContributionPage',
+            { explicitOverride: true }
           ),
-          positive('trainingVideo.header', 'Show the training video button in the site header', 'trainingVideoOptions.hideHeaderButton'),
+          positive(
+            'trainingVideo.header',
+            'Show the training video button in the site header',
+            'trainingVideoOptions.hideHeaderButton',
+            { explicitOverride: true }
+          ),
         ],
       },
       {
