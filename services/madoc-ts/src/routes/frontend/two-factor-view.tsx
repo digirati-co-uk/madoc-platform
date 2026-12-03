@@ -5,6 +5,7 @@ import type { Site } from '../../extensions/site-manager/types';
 import { LoginContainer } from '../../frontend/shared/layout/LoginContainer';
 import { SiteContainer, SiteContainerBackground } from '../../frontend/shared/layout/SiteContainer';
 import { SiteHeader, SiteHeaderBackground, SiteTitle } from '../../frontend/shared/layout/SiteHeader';
+import { SmallButton } from '../../frontend/shared/navigation/Button';
 import { GlobalStyles } from '../../frontend/shared/typography/GlobalStyles';
 import { Heading1 } from '../../frontend/shared/typography/Heading1';
 import { accentCssVariables } from '../../frontend/shared/utility/make-color-accessible';
@@ -27,34 +28,75 @@ const pageStyles = `
   .security-copy-action [role=status] { display: inline-block; margin: 0.4em 0; font-size: 0.85em; }
   .security-copy-action [hidden] { display: none; }
   .security-qr { display: block; margin: 0 auto 1em; max-width: 100%; height: auto; }
-  .security-recovery-codes { padding-left: 1.5em; line-height: 1.7; overflow-wrap: anywhere; }
+  .security-recovery-codes {
+    margin: 0;
+    padding: 0.65em 0.85em;
+    border: 1px solid #d9dde6;
+    border-radius: 3px;
+    background: #f5f7fb;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .security-recovery-codes code { font: inherit; }
   .security-document :focus-visible { outline: 2px solid var(--madoc-accent-link); outline-offset: 2px; }
 `;
 
-const copySetupKey = `
-  const button = document.getElementById('copy-setup-key');
+const clipboardScript = `
+  const button = document.querySelector('[data-copy-source]');
+  const source = document.getElementById(button.dataset.copySource);
+  const status = document.getElementById('copy-status');
+  const isInput = source instanceof HTMLInputElement;
   button.hidden = false;
+
   button.addEventListener('click', async () => {
-    const key = document.getElementById('setup-key');
-    const status = document.getElementById('copy-status');
     try {
-      await navigator.clipboard.writeText(key.value);
-      status.textContent = 'Setup key copied.';
+      await navigator.clipboard.writeText(isInput ? source.value : source.textContent);
+      status.textContent = button.dataset.copySuccess;
     } catch {
-      key.select();
-      status.textContent = 'Use your device’s copy command to copy the selected key.';
+      if (isInput) {
+        source.select();
+      } else {
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(source);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+      status.textContent = 'Use your device’s copy command to copy the selected text.';
     }
   });
 `;
+
+interface ClipboardCopyProps {
+  sourceId: string;
+  successMessage: string;
+  children: string;
+}
+
+export function ClipboardCopy({ sourceId, successMessage, children }: ClipboardCopyProps) {
+  return (
+    <div className="security-copy-action">
+      <SmallButton type="button" hidden data-copy-source={sourceId} data-copy-success={successMessage}>
+        {children}
+      </SmallButton>
+      <span id="copy-status" role="status" />
+    </div>
+  );
+}
 
 interface TwoFactorView {
   site: Site;
   title: string;
   content: ReactNode;
-  copyKey?: boolean;
+  enableClipboard?: boolean;
 }
 
-export async function renderTwoFactorPage(context: ServerContext, { site, title, content, copyKey }: TwoFactorView) {
+export async function renderTwoFactorPage(
+  context: ServerContext,
+  { site, title, content, enableClipboard }: TwoFactorView
+) {
   const nonce = randomCredential();
   const sitePath = `/s/${encodeURIComponent(site.slug)}`;
   const system = site.is_public ? await context.siteManager.getSystemConfig() : undefined;
@@ -104,7 +146,7 @@ export async function renderTwoFactorPage(context: ServerContext, { site, title,
         <style nonce={nonce}>{`${accentCssVariables(site.config.accentColor)}${pageStyles}`}</style>
       </>
     );
-    const copyScript = copyKey ? `<script nonce="${nonce}">${copySetupKey}</script>` : '';
+    const copyScript = enableClipboard ? `<script nonce="${nonce}">${clipboardScript}</script>` : '';
     context.set('Cache-Control', 'no-store');
     // Keep Origin on same-origin form submissions while suppressing external referrers.
     context.set('Referrer-Policy', 'same-origin');

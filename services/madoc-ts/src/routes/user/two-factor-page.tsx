@@ -25,7 +25,7 @@ import {
   securityPath,
   TWO_FACTOR_RECENT_SECONDS,
 } from '../../utility/two-factor-session';
-import { renderTwoFactorPage } from '../frontend/two-factor-view';
+import { ClipboardCopy, renderTwoFactorPage } from '../frontend/two-factor-view';
 
 interface SecurityForm {
   action?: string;
@@ -360,16 +360,16 @@ export const twoFactorSecurityPage: SecurityHandler = async context => {
       await renderTwoFactorPage(context, {
         site,
         title: 'Save your recovery codes',
+        enableClipboard: true,
         content: (
           <>
             <p>Store these in a secure place. A code gives you a way back into Madoc if you lose your authenticator.</p>
-            <ul className="security-recovery-codes">
-              {setup.recoveryCodes.map(code => (
-                <li key={code}>
-                  <code>{code}</code>
-                </li>
-              ))}
-            </ul>
+            <pre className="security-recovery-codes">
+              <code id="recovery-codes">{setup.recoveryCodes.join('\n')}</code>
+            </pre>
+            <ClipboardCopy sourceId="recovery-codes" successMessage="Recovery codes copied.">
+              Copy recovery codes
+            </ClipboardCopy>
             <nav>
               <a href={path}>Continue to security settings</a>
             </nav>
@@ -388,7 +388,7 @@ export const twoFactorSecurityPage: SecurityHandler = async context => {
     await renderTwoFactorPage(context, {
       site,
       title: 'Set up two-factor authentication',
-      copyKey: true,
+      enableClipboard: true,
       content: (
         <>
           {warning}
@@ -397,12 +397,9 @@ export const twoFactorSecurityPage: SecurityHandler = async context => {
           <InputContainer fluid>
             <InputLabel htmlFor="setup-key">Manual setup key</InputLabel>
             <Input id="setup-key" type="text" readOnly value={secret} />
-            <div className="security-copy-action">
-              <Button id="copy-setup-key" type="button" hidden>
-                Copy setup key
-              </Button>
-              <span id="copy-status" role="status" />
-            </div>
+            <ClipboardCopy sourceId="setup-key" successMessage="Setup key copied.">
+              Copy setup key
+            </ClipboardCopy>
           </InputContainer>
           <form id="confirm-setup" method="post" action={path}>
             <CodeField label="Authenticator code" numeric autoFocus error={message} />
