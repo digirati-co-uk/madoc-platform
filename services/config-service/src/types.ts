@@ -35,23 +35,47 @@ export type AddConfigPayload = {
 };
 
 export interface ConfigRepositoryLike {
-  findById(identifier: string, contextUrn: string | null): Promise<ConfigRow | null>;
-  findByScopeKey(scopeKey: string, contextUrn: string | null): Promise<ConfigRow | null>;
+  findById(
+    identifier: string,
+    contextUrn: string | null,
+  ): Promise<ConfigRow | null>;
+  findByScopeKey(
+    scopeKey: string,
+    contextUrn: string | null,
+  ): Promise<ConfigRow | null>;
   findExistingScope(scopeKey: string): Promise<ConfigRow | null>;
-  create(payload: AddConfigPayload): Promise<ConfigRow>;
-  updateConfig(config: ConfigRow, configObject: Record<string, unknown>): Promise<ConfigRow>;
+  createVersionedConfig(payload: AddConfigPayload): Promise<ConfigRow | null>;
+  replaceVersionedConfig(
+    config: ConfigRow,
+    expectedVersion: number,
+    configObject: Record<string, unknown>,
+  ): Promise<ConfigRow | null>;
+  updateConfig(
+    config: ConfigRow,
+    configObject: Record<string, unknown>,
+  ): Promise<ConfigRow>;
   writeVersion(
     scopeKey: string,
     snapshot: ConfigSnapshot,
     serializedData: string,
     modified: string,
-    explicitVersionId?: number
+    explicitVersionId?: number,
   ): Promise<VersionedConfig>;
   updateCurrentVersion(scopeKey: string, versionId: number): Promise<void>;
   getLatestVersion(scopeKey: string): Promise<VersionedConfig | null>;
-  getVersion(scopeKey: string, versionId: number): Promise<VersionedConfig | null>;
-  getVersionAtTime(scopeKey: string, dateTime: Date): Promise<VersionedConfig | null>;
+  getVersion(
+    scopeKey: string,
+    versionId: number,
+  ): Promise<VersionedConfig | null>;
+  getVersionAtTime(
+    scopeKey: string,
+    dateTime: Date,
+  ): Promise<VersionedConfig | null>;
   getAllVersions(scopeKey: string): Promise<Array<Record<string, unknown>>>;
-  listByScopeKeys(scopeKeys: string[], service: string, contextUrn: string | null): Promise<ConfigRow[]>;
+  listByScopeKeys(
+    scopeKeys: string[],
+    service: string,
+    contextUrn: string | null,
+  ): Promise<ConfigRow[]>;
   listIdsByScopePrefix(scopePrefix: string): Promise<string[]>;
 }

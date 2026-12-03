@@ -27,6 +27,7 @@ import { AdminHeader } from '../../../molecules/AdminHeader';
 import { WidePage } from '../../../../shared/layout/WidePage';
 import { useLocationQuery } from '../../../../shared/hooks/use-location-query';
 import { IntlInputContainer, IntlInputDefault, IntlMultiline } from '../../../../shared/form/IntlField';
+import { ImportMetadataWarning } from '../../../molecules/ImportMetadataWarning';
 
 export const CreateManifest: React.FC = () => {
   const { t } = useTranslation();
@@ -185,6 +186,7 @@ export const CreateManifest: React.FC = () => {
                     <SystemMetadata>
                       <SystemName>{task.name}</SystemName>
                       <SystemDescription>{task.subject}</SystemDescription>
+                      {task.state.metadataTruncated ? <ImportMetadataWarning /> : null}
                       <ActivityActions>
                         <ActivityAction as={HrefLink} href={`/tasks/${task.id}`}>
                           Go to task

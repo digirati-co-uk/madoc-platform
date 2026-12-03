@@ -21,6 +21,7 @@ import { Link } from 'react-router-dom';
 import { SmallButton } from '../../../shared/navigation/Button';
 import { Pagination } from '../../molecules/Pagination';
 import { useLocationQuery } from '../../../shared/hooks/use-location-query';
+import { ImportMetadataWarning } from '../../molecules/ImportMetadataWarning';
 
 export interface ManifestImportStats {
   statuses: Record<string, number>;
@@ -131,6 +132,7 @@ export const TaskRouter: UniversalComponent<TaskRouterType> = createUniversalCom
               </SmallButton>
             </div>
           ) : null}
+          {data.task.state?.metadataTruncated ? <ImportMetadataWarning /> : null}
           {renderTask(
             data,
             hasSubtasks ? (

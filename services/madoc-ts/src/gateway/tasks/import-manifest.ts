@@ -9,11 +9,12 @@ import * as manifestOcr from './process-manifest-ocr';
 import { createTask as createSearchIndexTask } from './search-index-task';
 import * as tasks from './task-helpers';
 import { Vault } from '@iiif/helpers/vault';
+import type { Manifest } from '@iiif/presentation-3';
 import { ImportCanvasTask } from './import-canvas';
 import { iiifGetLabel } from '../../utility/iiif-get-label';
 import { ApiClient } from '../api';
 import { deleteAsync } from 'del';
-import { trimInternationalString } from '../helpers/trim-international-string';
+import { limitImportMetadata } from '../helpers/limit-import-metadata';
 import { fetchIiifResource } from './fetch-iiif-resource';
 export const type = 'madoc-manifest-import';
 
@@ -40,6 +41,7 @@ export interface ImportManifestTask extends BaseTask {
     resourceId?: number;
     errorMessage?: string;
     isDuplicate?: boolean;
+    metadataTruncated?: boolean;
   };
 }
 
@@ -91,36 +93,29 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient) =
       // 2. Save manifest to disk, IF it does not already exist.
       const fileLocation = await tasks.saveManifestToDisk(idHash, text);
 
-      // trim very long strings to 3000 characters
-      const label = iiifManifest.label;
-      const summary = iiifManifest.label;
-      const metadata = iiifManifest.metadata;
-
-      metadata.forEach(item => {
-        if (item.value) {
-          item.value = trimInternationalString(item.value);
-        }
+      const { resource: manifest, metadataTruncated } = limitImportMetadata({
+        id: iiifManifest.id,
+        label: iiifManifest.label || { none: ['Untitled Manifest'] },
+        summary: iiifManifest.summary || undefined,
+        metadata: iiifManifest.metadata || undefined,
+        requiredStatement: iiifManifest.requiredStatement || undefined,
+        viewingDirection: iiifManifest.viewingDirection || undefined,
+        behavior: iiifManifest.behavior || undefined,
+        rights: iiifManifest.rights || undefined,
+        navDate: iiifManifest.navDate || undefined,
       });
 
       // 3. POST request to `/api/madoc/iiif/manifests`
       let retries = 3;
       let item;
       while (retries > 0) {
-        let manifestToAdd: any;
+        let manifestToAdd: Partial<Manifest> = manifest;
         try {
           manifestToAdd = {
             ...rawManifest,
+            ...manifest,
             // Canvas documents are submitted separately by the canvas import tasks.
             items: undefined,
-            id: iiifManifest.id,
-            label: label ? trimInternationalString(label) : { none: ['Untitled Manifest'] },
-            summary: summary ? trimInternationalString(summary) : undefined,
-            metadata: iiifManifest.metadata || undefined,
-            requiredStatement: iiifManifest.requiredStatement || undefined,
-            viewingDirection: iiifManifest.viewingDirection || undefined,
-            behavior: iiifManifest.behavior || undefined,
-            rights: iiifManifest?.rights || undefined,
-            navDate: iiifManifest?.navDate || undefined,
             homepage: iiifManifest.homepage ? vault.get(iiifManifest.homepage) : undefined,
             partOf: iiifManifest.partOf ? iiifManifest.partOf : undefined,
             rendering: iiifManifest.rendering ? vault.get(iiifManifest.rendering) : undefined,
@@ -133,22 +128,7 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient) =
           console.log(err);
           console.log('Could not import linking properties.');
         }
-        item = await api.asUser({ userId, siteId }).createManifest(
-          manifestToAdd
-            ? manifestToAdd
-            : {
-                id: iiifManifest.id,
-                label: label ? trimInternationalString(label) : { none: ['Untitled Manifest'] },
-                summary: summary ? trimInternationalString(summary) : undefined,
-                metadata: iiifManifest.metadata || undefined,
-                requiredStatement: iiifManifest.requiredStatement || undefined,
-                viewingDirection: iiifManifest.viewingDirection || undefined,
-                behavior: iiifManifest.behavior || undefined,
-                rights: iiifManifest?.rights || undefined,
-                navDate: iiifManifest?.navDate || undefined,
-              },
-          task.id
-        );
+        item = await api.asUser({ userId, siteId }).createManifest(manifestToAdd, task.id);
         if (item) {
           break;
         }
@@ -192,35 +172,40 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient) =
         }, skipping ${subjectsToSkip.length - subtasksToReTrigger.length}`
       );
 
-      if (subtasks.length && task.id) {
-        await api.addSubtasks(subtasks, task.id);
-      }
-
-      if (subtasksToReTrigger.length) {
-        for (const subtask of subtasksToReTrigger) {
-          await api.updateTask(subtask, changeStatus('pending'));
-        }
-      }
+      const importState = {
+        resourceId: item.id,
+        isDuplicate: false,
+        diskCacheLocation: fileLocation,
+        metadataTruncated: metadataTruncated || !!task.state.metadataTruncated,
+      };
 
       // 6. Mark as done if no canvases
       if (subtasks.length === 0 && subtasksToReTrigger.length === 0) {
         await api.updateTask(
           task.id,
           changeStatus('done', {
-            state: { resourceId: item.id, isDuplicate: false, diskCacheLocation: fileLocation },
+            state: importState,
           })
         );
         return;
       }
 
-      // 7. Mark manifest as waiting for canvases
+      // Store the parent state before a canvas worker can finish.
       await api.updateTask(
         task.id,
         changeStatus('waiting for canvases', {
-          name: iiifGetLabel(iiifManifest.label),
-          state: { resourceId: item.id, isDuplicate: false, diskCacheLocation: fileLocation },
+          name: iiifGetLabel(manifest.label),
+          state: importState,
         })
       );
+
+      if (subtasks.length && task.id) {
+        await api.addSubtasks(subtasks, task.id);
+      }
+
+      for (const subtask of subtasksToReTrigger) {
+        await api.updateTask(subtask, changeStatus('pending'));
+      }
 
       break;
     }
@@ -229,6 +214,13 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient) =
       // 1. Update with manifest ids from sub tasks
 
       const task = await api.getTaskById<ImportManifestTask>(taskId);
+      const subtasks = (task.subtasks || []).filter(t => t.type === importCanvas.type);
+      if (task.state.structureComplete || !task.state.resourceId || !subtasks.length) {
+        return;
+      }
+      if (subtasks.some(task => task.status !== tasks.STATUS.DONE || !task.state?.resourceId)) {
+        return;
+      }
 
       // At this point, we don't need the Manifest JSON locally.
       if (task && task.state && task.state.diskCacheLocation) {
@@ -246,22 +238,7 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient) =
         }
       }
 
-      if (task && task.state && task.state.structureComplete) {
-        return;
-      }
-
       const [userId, siteId] = task.parameters;
-      const subtasks = (task.subtasks || []).filter(t => t.type === importCanvas.type);
-
-      if (!task.state.resourceId) {
-        return;
-      }
-
-      const resourceId = task.state.resourceId;
-      if (!resourceId) {
-        await api.updateTask(taskId, errorMessage('Resource ID not found, import unsuccessful'));
-        return;
-      }
 
       const orderedSubtasks = subtasks.sort(function (a, b) {
         return a.state.canvasOrder - b.state.canvasOrder;
@@ -305,6 +282,7 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient) =
           ...changeStatus('done'),
           state: {
             structureComplete: true,
+            metadataTruncated: !!task.state.metadataTruncated || subtasks.some(task => task.state.metadataTruncated),
           },
         });
         try {

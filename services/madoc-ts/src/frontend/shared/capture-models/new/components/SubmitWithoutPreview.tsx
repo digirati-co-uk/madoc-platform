@@ -8,7 +8,11 @@ import { Revisions } from '../../editor/stores/revisions/index';
 import { useDeselectRevision } from '../hooks/use-deselect-revision';
 import { EditorRenderingConfig, useSlotContext } from './EditorSlots';
 
-export const SubmitWithoutPreview: EditorRenderingConfig['SubmitButton'] = ({ afterSave, canSubmit = true }) => {
+export const SubmitWithoutPreview: EditorRenderingConfig['SubmitButton'] = ({
+  afterSave,
+  canSubmit = true,
+  validationMessage,
+}) => {
   const { t } = useTranslation();
   const routeContext = useRouteContext();
   const Slots = useSlotContext();
@@ -46,6 +50,7 @@ export const SubmitWithoutPreview: EditorRenderingConfig['SubmitButton'] = ({ af
 
   return (
     <div style={{ padding: '0.5em 1em' }}>
+      {validationMessage}
       <ButtonRow>
         {!disableSaveForLater ? (
           <Button

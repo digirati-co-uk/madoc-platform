@@ -532,7 +532,11 @@ export const prepareResourceClaim: RouteMiddleware<{ id: string }, ResourceClaim
   await verifyResourceInProject(context, siteId, projectId, claim);
 
   // Get project configuration.
-  const config = await userApi.getProjectConfiguration(projectId, siteUrn);
+  const config = await userApi.getProjectConfiguration(
+    projectId,
+    siteUrn,
+    context.externalConfig.defaultSiteConfiguration
+  );
 
   // Make sure our fancy structure exists.
   const [parent, manifestUserTask] = await ensureProjectTaskStructure(context, siteId, projectId, id, claim, config);
@@ -592,7 +596,11 @@ export const createResourceClaim: RouteMiddleware<{ id: string }, ResourceClaim>
   await verifyResourceInProject(context, siteId, projectId, claim);
 
   // Get project configuration.
-  const config = await userApi.getProjectConfiguration(projectId, siteUrn);
+  const config = await userApi.getProjectConfiguration(
+    projectId,
+    siteUrn,
+    context.externalConfig.defaultSiteConfiguration
+  );
   const manifestOnly = config.shadow?.showCaptureModelOnManifest;
 
   // Make sure our fancy structure exists.

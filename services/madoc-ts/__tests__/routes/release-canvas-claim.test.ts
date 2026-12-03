@@ -1,4 +1,5 @@
 /** @jest-environment node */
+import { defaultSiteConfiguration } from '../../config.json';
 import { api } from '../../src/gateway/api.server';
 import { ApiClient } from '../../src/gateway/api';
 import { BaseTask } from '../../src/gateway/tasks/base-task';
@@ -55,6 +56,7 @@ function setup({
   };
   jest.mocked(api.asUser).mockImplementation(options => (options.userId ? userApi : siteApi) as never);
   const context = {
+    externalConfig: { defaultSiteConfiguration },
     params: { id: '4' },
     requestBody: { ...body },
     state: { jwt: { site: { id: 1 }, user: { id: userId }, scope } },

@@ -1,9 +1,10 @@
 import React, { useContext, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { RouteContext } from '../../../../site/hooks/use-route-context';
 import { CaptureModel } from '../../types/capture-model';
 import { BaseField } from '../../types/field-types';
 import { RevisionRequest } from '../../types/revision-request';
-import { useCanSubmit } from '../hooks/use-can-submit';
+import { useSubmissionValidation } from '../hooks/use-can-submit';
 import { useCurrentEntity } from '../hooks/use-current-entity';
 import { DefaultAdjacentNavigation } from './DefaultAdjacentNavigation';
 import { DefaultBreadcrumbs } from './DefaultBreadcrumbs';
@@ -76,6 +77,7 @@ export type EditorRenderingConfig = {
     saveOnNavigate?: boolean;
     captureModel?: CaptureModel;
     canSubmit?: boolean;
+    validationMessage?: React.ReactNode;
   }>;
   PreviewSubmission: ReactFC;
   PostSubmission: ReactFC<{
@@ -291,14 +293,24 @@ const Choice: EditorRenderingConfig['Choice'] = props => {
 
 const SubmitButton: EditorRenderingConfig['SubmitButton'] = props => {
   const Slots = useSlotContext();
-  const canSubmit = useCanSubmit();
+  const { t } = useTranslation();
+  const { missingRequiredFields, missingRequiredRegions } = useSubmissionValidation();
+  const canSubmit = props.canSubmit ?? (!missingRequiredFields && !missingRequiredRegions);
 
   return (
     <Slots.SubmitButton
       saveOnNavigate={Slots.configuration.saveOnNavigate}
       captureModel={props.captureModel}
       afterSave={props.afterSave}
-      canSubmit={typeof props.canSubmit !== 'undefined' ? props.canSubmit : canSubmit}
+      canSubmit={canSubmit}
+      validationMessage={
+        !canSubmit && (missingRequiredFields || missingRequiredRegions) ? (
+          <div role="status" className="mb-2 text-sm text-red-700">
+            {missingRequiredFields ? <p>{t('Complete the required fields before submitting.')}</p> : null}
+            {missingRequiredRegions ? <p>{t('Select the required image regions before submitting.')}</p> : null}
+          </div>
+        ) : undefined
+      }
     >
       {props.children}
     </Slots.SubmitButton>

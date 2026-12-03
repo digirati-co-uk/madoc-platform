@@ -18,14 +18,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Unified site and project settings in searchable panels with grouped contribution controls and read-only template locks. Specialist pages are listed under Settings in the admin sidebar. Each panel keeps its unsaved edits as admins navigate. Project settings show which values differ from the site defaults and can restore inheritance field by field. ([MAD-1618](https://digirati.atlassian.net/browse/MAD-1618))
 - Refreshed System status with migration and restart selectors, grouped service cards and access to each process instance's logs.
 - Combined slow-request statistics across server instances and added route search, sorting and reporting-instance details.
 - Added a Clear all filters button to Typesense search. It keeps the search text and scope and resets pagination. ([MAD-1614](https://digirati.atlassian.net/browse/MAD-1614))
 
 ### Fixed
 
+- Refresh the signed-in view when returning to a tab after signing in or out elsewhere.
+- Reject stale sessions for missing or inactive users on admin pages and allow signing in again.
 - Let editors remove or restore the breadcrumbs and visible title independently on custom pages. ([MAD-1591](https://digirati.atlassian.net/browse/MAD-1591), [MAD-1558](https://digirati.atlassian.net/browse/MAD-1558))
 - Fixed project collection listings showing a single manifest as a collection. Collection administration also rejects manifest IDs. ([MAD-1604](https://digirati.atlassian.net/browse/MAD-1604))
+- Shortened oversized IIIF metadata during import and showed a warning while allowing the import to complete. ([MAD-1583](https://digirati.atlassian.net/browse/MAD-1583))
 - Fixed navigation and reloads on later pages of manifest import history. ([MAD-1601](https://digirati.atlassian.net/browse/MAD-1601))
 - Enforced the project’s review lock on the submitted canvas while keeping other canvases in the manifest available. ([MAD-1605](https://digirati.atlassian.net/browse/MAD-1605))
 - Fixed the Show and Hide manifests labels on the standard and tabular reviewer dashboards. ([MAD-1615](https://digirati.atlassian.net/browse/MAD-1615))
@@ -38,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [NS-10](https://digirati.atlassian.net/browse/NS-10) Allow updating transcription instructions and descriptions ([512549af](https://github.com/digirati-co-uk/madoc-platform/commit/512549af)).
 - Kept the progress bar and action button aligned across project grid cards with different description lengths. ([MAD-1603](https://digirati.atlassian.net/browse/MAD-1603))
 - Fixed the capture model editor freezing or crashing when dropdown options contain repeated values, including repeated blank lines.
+- Explained missing required fields or regions, cleared removed nested entries, and restored region previews on compatible IIIF services without tile metadata. ([MAD-1597](https://digirati.atlassian.net/browse/MAD-1597))
 - NS-92: Fixed duplicate capture model field labels and descriptions in the simple review panel for models with nested entities, preserving read-only field region details and crop previews.
 - Fixed the admin Media icon’s contrast on light and dark sidebar accents. ([MAD-1613](https://digirati.atlassian.net/browse/MAD-1613))
 - Wrapped long contributor lists and names inside the project contributors block to prevent horizontal scrolling. ([MAD-1619](https://digirati.atlassian.net/browse/MAD-1619))
