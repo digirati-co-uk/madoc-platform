@@ -2,6 +2,7 @@ import { generateId } from '../../frontend/shared/capture-models/helpers/generat
 import { CaptureModel } from '../../frontend/shared/capture-models/types/capture-model';
 import { findUseManifestTaskFromList } from '../../utility/claim-utilities';
 import { parseUrn } from '../../utility/parse-urn';
+import { isContinuableTaskStatus } from '../../utility/resource-status';
 import { BaseTask } from './base-task';
 import { ApiClient } from '../api';
 import { CrowdsourcingManifestTask, syncManifestTaskStatus } from './crowdsourcing-manifest-task';
@@ -252,7 +253,7 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient) =
       try {
         const task = await api.getTask<CrowdsourcingTask>(taskId);
 
-        if (task.root_task && task.subject_parent && task.assignee) {
+        if (task.root_task && task.subject_parent && task.assignee && parseUrn(task.subject)?.type === 'canvas') {
           const projects = await api.getProjects(0, { root_task_id: task.root_task });
           if (projects.projects.length) {
             const project = projects.projects[0] ? await api.getProject(projects.projects[0].id) : undefined;
@@ -302,12 +303,15 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient) =
                         task.assignee.id,
                         userManifestTask.tasks
                       );
-                      if (foundManifestTask) {
+                      if (
+                        foundManifestTask?.status !== undefined &&
+                        isContinuableTaskStatus(foundManifestTask.status)
+                      ) {
                         await api.updateTask(foundManifestTask.id, {
                           status: 2,
                           status_text: 'in review',
                         });
-                      } else {
+                      } else if (!foundManifestTask) {
                         console.log('not found manifest task');
                       }
                     } else {

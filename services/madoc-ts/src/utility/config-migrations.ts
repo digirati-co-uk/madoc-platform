@@ -127,7 +127,7 @@ function version2to1(config: ProjectConfigurationNEW): ProjectConfiguration {
     searchOptions,
     modelPageOptions: {
       ...modelPageOptions,
-      allowEarlyManifestSubmission,
+      ...(allowEarlyManifestSubmission === undefined ? {} : { allowEarlyManifestSubmission }),
       ...(showSaveForLaterAlongsideSubmit === undefined ? {} : { showSaveForLaterAlongsideSubmit }),
       preventMultipleUserSubmissionsPerResource,
       showRandomManifestAfterSubmission:

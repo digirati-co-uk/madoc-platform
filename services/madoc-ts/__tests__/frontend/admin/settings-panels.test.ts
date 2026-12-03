@@ -4,7 +4,16 @@ import { ApiClient } from '../../../src/gateway/api';
 import config from '../../../config.json';
 import { configurationLayers } from '../../../src/utility/configuration-layers';
 import { settingInheritance } from '../../../src/frontend/admin/pages/settings/setting-inheritance';
-import { getSettingsPage, SETTINGS_PAGES } from '../../../src/frontend/admin/pages/settings/settings-model';
+import {
+  getSettingsPage,
+  readField,
+  SETTINGS_PAGES,
+  setValueAtPath,
+  writeField,
+} from '../../../src/frontend/admin/pages/settings/settings-model';
+import { persistedProjectSetting } from '../../../src/frontend/admin/pages/settings/project-settings-paths';
+import { allowsEarlyManifestSubmission } from '../../../src/utility/allow-early-manifest-submission';
+import { migrateConfig } from '../../../src/utility/config-migrations';
 import { isSettingsChildPage, settingsChildLinks } from '../../../src/frontend/admin/pages/settings/settings-children';
 import {
   buildSettingsSearchIndex,
@@ -102,6 +111,51 @@ function configRecord(scope: string[], config_object: Partial<ProjectConfigurati
   const key = scope.join('|');
   return { id: key, scope_key: key, version_id: 1, scope, config_object };
 }
+
+test('the submission panel can opt in at site level, override at project level and reset to the site default', async () => {
+  const site = ['urn:madoc:site:1'];
+  const project = [...site, 'urn:madoc:project:2'];
+  const field = getSettingsPage('contributions')
+    ?.groups.find(group => group.id === 'submission')
+    ?.fields?.find(field => field.id === 'submissionOptions.allowEarlyManifestSubmission');
+  if (!field) throw new Error('Early manifest submission setting is missing from the submission panel');
+
+  const settings = (configuration: ProjectConfiguration) => ({
+    project: migrateConfig.version1to2(configuration),
+    details: {},
+    system: {},
+    locale: {},
+  });
+  const defaults = { ...config.defaultSiteConfiguration, claimGranularity: 'manifest' } as ProjectConfiguration;
+  expect(readField(field, settings(defaults))).toBe(false);
+  expect(allowsEarlyManifestSubmission(defaults)).toBe(false);
+
+  const makeOverride = (enabled: boolean) => {
+    const [{ path, value }] = writeField(field, enabled);
+    const persistedPath = persistedProjectSetting(path);
+    expect(persistedPath).toBe('modelPageOptions.allowEarlyManifestSubmission');
+    return setValueAtPath({}, persistedPath, value);
+  };
+  const siteRecord = configRecord(site, makeOverride(true));
+  const projectRecord = configRecord(project, makeOverride(false));
+  const resolve = (records: (typeof siteRecord)[]) =>
+    configurationLayers(
+      async scope => ({
+        config: records,
+        query: { identifier: null, context: scope, service: 'madoc', scope_key: null, at_time: null },
+      }),
+      project,
+      defaults
+    );
+  const overridden = await resolve([siteRecord, projectRecord]);
+  expect(readField(field, settings(overridden.effective))).toBe(false);
+  expect(readField(field, settings(overridden.inherited))).toBe(true);
+  expect(allowsEarlyManifestSubmission(overridden.effective)).toBe(false);
+
+  const reset = await resolve([siteRecord]);
+  expect(readField(field, settings(reset.effective))).toBe(true);
+  expect(allowsEarlyManifestSubmission(reset.effective)).toBe(true);
+});
 
 test('site collection settings override the project baseline without becoming the exact write target', async () => {
   const site = 'urn:madoc:site:1';

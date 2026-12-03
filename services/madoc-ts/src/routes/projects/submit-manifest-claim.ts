@@ -15,7 +15,7 @@ export const submitManifestClaim: RouteMiddleware<{
   context.disposableApis.push(userApi, siteApi);
 
   const project = await userApi.getProject(context.params.id);
-  if (project.status !== 1 || !allowsEarlyManifestSubmission(project.config)) {
+  if (project.status !== 1 || !project.task_id || !allowsEarlyManifestSubmission(project.config)) {
     throw new NotFound();
   }
 

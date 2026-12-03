@@ -68,6 +68,14 @@ test('accepts a retry if the manifest is already in review', async () => {
   expect(context.response.status).toBe(204);
 });
 
+test('rejects an inactive project before loading the claim', async () => {
+  const { submit, project, getTask } = setup();
+  project.status = 0;
+
+  await expect(submit()).rejects.toMatchObject({ status: 404 });
+  expect(getTask).not.toHaveBeenCalled();
+});
+
 test.each([
   ['an omitted setting', { modelPageOptions: {} }],
   ['a disabled setting', { modelPageOptions: { allowEarlyManifestSubmission: false } }],

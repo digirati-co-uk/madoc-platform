@@ -48,6 +48,7 @@ const DEFAULT_POLYGON_TOOL_FIELD = {
 
 const EARLY_MANIFEST_SUBMISSION_OPTION = {
   label: 'Let contributors submit the whole manifest early (canvas annotation with manifest claims)',
+  description: 'Submitting the last page still submits the manifest automatically.',
   value: 'allowEarlyManifestSubmission',
 };
 

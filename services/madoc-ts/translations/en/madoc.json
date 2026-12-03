@@ -1439,6 +1439,7 @@
   "Submit this manifest for review?": "Submit this manifest for review?",
   "Submitted": "Submitted",
   "Submitting feedback": "Submitting feedback",
+  "Submitting the last page still submits the manifest automatically.": "Submitting the last page still submits the manifest automatically.",
   "Submitting…": "Submitting…",
   "Successfully assigned {{count}} reviews": "Successfully assigned {{count}} reviews",
   "Successfully assigned {{count}} reviews_plural": "Successfully assigned {{count}} reviews",

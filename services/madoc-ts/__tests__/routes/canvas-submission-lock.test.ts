@@ -30,6 +30,7 @@ function setup<T>(requestBody: T, options: Partial<ProjectConfiguration> = {}, t
     status: 1,
     subject: 'urn:madoc:manifest:5',
     assignee: { id: 'urn:madoc:user:2' },
+    root_task: 'project-task',
   };
   const manifestTask = { id: 'manifest-task', type: 'crowdsourcing-manifest-task', subject: 'urn:madoc:manifest:5' };
   const canvasTask = { id: 'canvas-task', type: 'crowdsourcing-canvas-task', subject: 'urn:madoc:canvas:6' };
@@ -71,7 +72,7 @@ function setup<T>(requestBody: T, options: Partial<ProjectConfiguration> = {}, t
     siteManager: { getSiteUserById: jest.fn().mockResolvedValue({ id: 2, name: 'Contributor' }) },
     response: {},
   };
-  return { context, userApi };
+  return { context, userApi, userManifestClaim };
 }
 
 function canvasClaim(claim: Partial<ResourceClaim> = {}): ResourceClaim {
@@ -128,6 +129,19 @@ describe('canvas contribution awaiting review', () => {
     ]);
 
     await createResourceClaim(context as unknown as Parameters<typeof createResourceClaim>[0], jest.fn());
+    expect(userApi.updateTask).toHaveBeenCalledWith(existingCanvasClaim.id, { status: 2, status_text: 'Submitted' });
+  });
+
+  test('lets the contributor submit a canvas draft while the manifest claim is in review', async () => {
+    const { context, userApi, userManifestClaim } = setup(
+      canvasClaim({ status: 2, revisionId: 'submitted-revision' }),
+      { modelPageOptions: { allowEarlyManifestSubmission: true, preventContributionAfterSubmission: true } },
+      [{ ...existingCanvasClaim, status: 1 }]
+    );
+    userManifestClaim.status = 2;
+
+    await createResourceClaim(context as unknown as Parameters<typeof createResourceClaim>[0], jest.fn());
+    expect(userApi.updateTask).toHaveBeenCalledTimes(1);
     expect(userApi.updateTask).toHaveBeenCalledWith(existingCanvasClaim.id, { status: 2, status_text: 'Submitted' });
   });
 
@@ -194,4 +208,28 @@ describe('canvas contribution awaiting review', () => {
     expect(userApi.getProjectConfiguration).not.toHaveBeenCalled();
     expect(userApi.updateTask).not.toHaveBeenCalled();
   });
+});
+
+test.each([false, true])('the legacy claim update enforces early manifest submission setting %s', async enabled => {
+  const { context, userApi } = setup({ status: 2 }, { modelPageOptions: { allowEarlyManifestSubmission: enabled } });
+  context.params.claimId = 'user-manifest-task';
+  const result = updateResourceClaim(context as unknown as Parameters<typeof updateResourceClaim>[0], jest.fn());
+
+  if (enabled) {
+    await result;
+    expect(userApi.updateTask).toHaveBeenCalledWith('user-manifest-task', { status: 2, status_text: 'in review' });
+  } else {
+    await expect(result).rejects.toMatchObject({ status: 404 });
+    expect(userApi.updateTask).not.toHaveBeenCalled();
+  }
+});
+
+test('the legacy claim update rejects a string status before sending it to the task service', async () => {
+  const { context, userApi } = setup({ status: '2' });
+  context.params.claimId = 'user-manifest-task';
+
+  await expect(
+    updateResourceClaim(context as unknown as Parameters<typeof updateResourceClaim>[0], jest.fn())
+  ).rejects.toThrow('Invalid status');
+  expect(userApi.updateTask).not.toHaveBeenCalled();
 });
