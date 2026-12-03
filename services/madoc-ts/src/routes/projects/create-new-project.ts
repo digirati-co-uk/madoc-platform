@@ -239,7 +239,10 @@ export const createNewProject: RouteMiddleware<unknown, CreateProject> = async c
               },
             })
           : configurationOptions.defaults;
-      const mergedConfiguration = deepmerge(siteConfig, defaultsWithSetupOverrides);
+      // Keep early manifest submission inherited unless the project template sets it.
+      const { allowEarlyManifestSubmission: _inheritedEarlySubmission, ...modelPageOptions } =
+        siteConfig.modelPageOptions || {};
+      const mergedConfiguration = deepmerge({ ...siteConfig, modelPageOptions }, defaultsWithSetupOverrides);
       const hookConfiguration = onCreateConfiguration
         ? // @todo add config
           await onCreateConfiguration(mergedConfiguration, { api: userApi, options: template_options })

@@ -155,11 +155,11 @@ export function EditProjectConfiguration(props: EditProjectConfigurationProps) {
           maxHeight={false}
           {...getItemProps(2)}
         >
-          <EditShorthandCaptureModel
+          <ContributionSettings
             key={updateKey}
             ref={contributionsRef}
-            immutableFields={locks}
-            data={projectConfiguration}
+            locks={locks}
+            configuration={projectConfiguration}
             template={contributionsTemplate}
           />
         </AccordionItem>

@@ -46,6 +46,7 @@
       "allowMerging": false
     },
     "modelPageOptions": {
+      "allowEarlyManifestSubmission": false,
       "fixedTranscriptionBar": false,
       "preventContributionAfterRejection": false,
       "preventContributionAfterSubmission": false,
