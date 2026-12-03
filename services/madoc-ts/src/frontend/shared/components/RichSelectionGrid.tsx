@@ -1,6 +1,5 @@
 import { InternationalString } from '@iiif/presentation-3';
 import React from 'react';
-import styled from 'styled-components';
 import { LocaleString } from './LocaleString';
 
 export interface RichSelectionGridProps {
@@ -13,80 +12,46 @@ export interface RichSelectionGridProps {
   onSelect: (id: string) => void;
 }
 
-const Container = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  justify-content: space-between;
-  background-color: inherit;
-  grid-gap: 0.875em;
-  width: 100%;
-  flex-wrap: wrap;
-  margin-bottom: 1em;
-`;
+const itemClass =
+  'cursor-pointer rounded-[5px] border-2 border-[#eee] bg-white p-[1.8em] text-center font-[inherit] text-[length:inherit] text-inherit ' +
+  'hover:border-[#ccc] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#454aff] ' +
+  'aria-pressed:border-[#454aff] aria-pressed:bg-[#f5f5ff] aria-pressed:hover:border-[#6c84fa]';
 
-const Title = styled.div`
-  font-size: 1.2em;
-  text-align: center;
-  margin-bottom: 1em;
-`;
-
-const Description = styled.div`
-  color: #999;
-  font-size: 0.875em;
-  text-align: center;
-`;
-
-const Item = styled.div`
-  background: #fff;
-  padding: 1.8em;
-  border-radius: 5px;
-  border: 2px solid #eee;
-  cursor: pointer;
-
-  &:hover {
-    border-color: #ccc;
-  }
-
-  &[data-selected='true'] {
-    background: #f5f5ff;
-    border-color: #454aff;
-
-    &:hover {
-      border-color: #6c84fa;
-    }
-
-    ${Description} {
-      color: #6f78b9;
-    }
-  }
-`;
-
-const EmptyItem = styled.div`
-  background: transparent;
-`;
-
+/** Pick one or more options from a grid of cards. Each card is a toggle button, so it works from the keyboard. */
 export function RichSelectionGrid(props: RichSelectionGridProps) {
   return (
-    <Container>
-      {props.items.map(item => (
-        <Item
-          key={item.id}
-          data-selected={props.selected.indexOf(item.id) !== -1}
-          onClick={() => props.onSelect(item.id)}
-        >
-          <LocaleString as={Title}>{item.label}</LocaleString>
-          <LocaleString as={Description}>{item.description || { none: [''] }}</LocaleString>
-        </Item>
-      ))}
+    <div className="mb-4 grid w-full grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] justify-between gap-[0.875em] bg-[inherit]">
+      {props.items.map(item => {
+        const isSelected = props.selected.indexOf(item.id) !== -1;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={isSelected}
+            className={itemClass}
+            onClick={() => props.onSelect(item.id)}
+          >
+            <LocaleString as="span" className="mb-[1em] block text-[1.2em]">
+              {item.label}
+            </LocaleString>
+            <LocaleString
+              as="span"
+              className={`block text-[0.875em] ${isSelected ? 'text-[#4b549a]' : 'text-[#6b6b6b]'}`}
+            >
+              {item.description || { none: [''] }}
+            </LocaleString>
+          </button>
+        );
+      })}
       {props.items.length < 5 ? (
         <>
-          <EmptyItem />
-          <EmptyItem />
-          <EmptyItem />
-          <EmptyItem />
-          <EmptyItem />
+          <div aria-hidden="true" />
+          <div aria-hidden="true" />
+          <div aria-hidden="true" />
+          <div aria-hidden="true" />
+          <div aria-hidden="true" />
         </>
       ) : null}
-    </Container>
+    </div>
   );
 }

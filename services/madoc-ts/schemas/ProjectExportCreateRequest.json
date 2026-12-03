@@ -1,0 +1,96 @@
+{
+  "description": "Input accepted by Project administration. The server supplies all artifact and task storage paths.",
+  "type": "object",
+  "properties": {
+    "label": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "preset": {
+      "type": "string",
+      "const": "standard-v1"
+    },
+    "includeContributions": {
+      "type": "boolean"
+    },
+    "manifestIds": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "collectionId": {
+      "type": "number"
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "exportPlan": {
+          "type": "object",
+          "properties": {
+            "project": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ],
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "manifest": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ],
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "canvas": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ],
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "exportPlan"
+      ]
+    }
+  },
+  "required": [
+    "label"
+  ],
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

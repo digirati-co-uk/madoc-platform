@@ -1,3 +1,4 @@
+import { AnalyticsPage } from './pages/analytics';
 import React from 'react';
 import { RouteObject } from 'react-router-dom';
 import { annotationStylesRoutes } from './pages/annotation-styles/index';
@@ -27,6 +28,9 @@ import { PageBlocks } from './pages/content/page-blocks/page-blocks';
 import { SiteProjectConfiguration } from './pages/content/project-configuration';
 import { SiteConfiguration } from './pages/content/site-configuration';
 import { SiteSystemConfiguration } from './pages/content/system-configuration';
+import { SettingsLayout } from './pages/settings/SettingsLayout';
+import { ProjectSettingsPage, SettingsPage } from './pages/settings/SettingsPage';
+import { ProjectSettingsLayout } from './pages/settings/ProjectSettingsLayout';
 import { ChooseAnnotationStyle } from './pages/crowdsourcing/model-editor/choose-annotation-style';
 import { NewProjectFromTemplate } from './pages/crowdsourcing/projects/new-project-from-template';
 import { ProjectConfigurationOld } from './pages/crowdsourcing/projects/project-configuration-old';
@@ -127,6 +131,7 @@ export const routes: RouteObject[] = [
     path: '/',
     element: <Homepage />,
   },
+  { path: '/analytics', element: <AnalyticsPage /> },
   // Aggregations.
   ...annotationStylesRoutes,
 
@@ -340,6 +345,14 @@ export const routes: RouteObject[] = [
         element: <ProjectConfiguration />,
       },
       {
+        path: '/projects/:id/settings',
+        element: <ProjectSettingsLayout />,
+        children: [
+          { index: true, element: <></> },
+          { path: '/projects/:id/settings/:pageId', element: <ProjectSettingsPage /> },
+        ],
+      },
+      {
         path: '/projects/:id/model',
         element: <ProjectModelEditor />,
         children: [
@@ -474,6 +487,14 @@ export const routes: RouteObject[] = [
     element: <ExportSite />,
   },
   // Config
+  {
+    path: '/settings',
+    element: <SettingsLayout />,
+    children: [
+      { index: true, element: <></> },
+      { path: '/settings/:pageId', element: <SettingsPage /> },
+    ],
+  },
   {
     path: '/configure/site',
     element: <SiteConfiguration />,

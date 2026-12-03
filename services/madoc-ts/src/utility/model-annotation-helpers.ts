@@ -3,11 +3,24 @@ import { Annotation } from '@iiif/presentation-2';
 import { BaseField } from '../frontend/shared/capture-models/types/field-types';
 import { PolygonSelectorProps } from '../frontend/shared/capture-models/editor/selector-types/PolygonSelector/PolygonSelector';
 
+export interface CaptureModelAnnotationTarget {
+  madocCanvasId: number;
+  canvas: string;
+  gatewayHost: string;
+  path: string;
+}
+
+function annotationText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'boolean' || typeof value === 'number') return String(value);
+  return value == null ? '' : JSON.stringify(value);
+}
+
 export function captureModelFieldToW3CAnnotation(
   id: string,
   value: any,
   selector: BaseField['selector'],
-  options: { madocCanvasId: number; canvas: string; gatewayHost: string; path: string }
+  options: CaptureModelAnnotationTarget
 ): AnnotationW3C & { id: string; type: string; ['madoc:id']: number; ['madoc:selectorId']: string | undefined } {
   const madocCanvasId = options.madocCanvasId;
   const gatewayHost = options.gatewayHost;
@@ -52,7 +65,7 @@ export function captureModelFieldToW3CAnnotation(
     motivation: 'commenting',
     body: {
       type: 'TextualBody',
-      value: typeof value === 'string' ? value : '',
+      value: annotationText(value),
     },
     'madoc:id': madocCanvasId,
     'madoc:selectorId': selector?.id,
@@ -87,7 +100,7 @@ export function captureModelFieldToOpenAnnotation(
   id: string,
   value: any,
   selector: BaseField['selector'],
-  options: { madocCanvasId: number; canvas: string; gatewayHost: string; path: string }
+  options: CaptureModelAnnotationTarget
 ): Annotation & { ['madoc:id']: number; ['madoc:selectorId']: string | undefined } {
   const madocCanvasId = options.madocCanvasId;
   const gatewayHost = options.gatewayHost;
@@ -108,7 +121,7 @@ export function captureModelFieldToOpenAnnotation(
     motivation: 'sc:painting',
     resource: {
       '@type': 'cnt:ContentAsText',
-      chars: typeof value === 'string' ? value : '',
+      chars: annotationText(value),
     },
     'madoc:id': madocCanvasId,
     'madoc:selectorId': selector?.id,
@@ -121,7 +134,14 @@ export function boxSelectorToXYWH(selector: BaseField['selector']) {
   if (!selectorState) {
     return '';
   }
-  return `#xywh=${~~selectorState.x},${~~selectorState.y},${~~selectorState.width},${~~selectorState.height}`;
+  const { x, y, width, height } = selectorState;
+  if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) return '';
+  const left = Math.max(0, Math.floor(x));
+  const top = Math.max(0, Math.floor(y));
+  const right = Math.ceil(x + width);
+  const bottom = Math.ceil(y + height);
+  if (right <= left || bottom <= top) return '';
+  return `#xywh=${left},${top},${right - left},${bottom - top}`;
 }
 
 export function polygonSelectorToXYWH(selector: BaseField['selector']) {

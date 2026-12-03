@@ -3,31 +3,20 @@ import { blockEditorFor } from '../../../extensions/page-blocks/block-editor-for
 import { useProject } from '../hooks/use-project';
 import { useApiTaskSearch } from '../../shared/hooks/use-api-task-search';
 import { CrowdsourcingTask } from '../../../gateway/tasks/crowdsourcing-task';
-import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useBots } from '../../shared/hooks/use-bots';
+import { makeColorAccessible } from '../../shared/utility/make-color-accessible';
 
-export const ContributorsWrapper = styled.div`
-  h3 {
-    text-transform: uppercase;
-    font-size: 14px;
-    font-weight: 500;
-    margin: 8px 0;
-    color: inherit;
-  }
-`;
-export const ContributorsList = styled.div`
-  display: flex;
-`;
-export const Pill = styled.div`
-  border-radius: 3px;
-  width: auto;
-  background-color: #ecf0ff;
-  color: #437bdd;
-  margin-right: 1em;
-  font-size: 12px;
-  padding: 5px;
-`;
+export function Pill({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
+  return (
+    <div
+      className="min-w-0 max-w-full rounded-[3px] bg-[color-mix(in_srgb,var(--madoc-accent)_8%,white)] p-[5px] text-xs text-[var(--madoc-accent-link)] [overflow-wrap:anywhere]"
+      style={style}
+    >
+      {children}
+    </div>
+  );
+}
 
 interface ProjectContributors {
   background?: string;
@@ -54,20 +43,30 @@ export function ProjectContributors(props: ProjectContributors) {
   if (!data || !contributors?.length) return <p>No contributors yet</p>;
 
   return (
-    <ContributorsWrapper>
-      <h3>{t('contributions by')}</h3>
-      <ContributorsList>
+    <div className="min-w-0">
+      <h3 className="my-2 text-[14px] font-medium uppercase text-inherit">{t('contributions by')}</h3>
+      <div className="flex flex-wrap gap-x-3 gap-y-2">
         {contributors?.map(
           (user, i) =>
             user &&
             (!props.showBots && isBot(user.id) ? null : (
-              <Pill key={i} style={{ color: props.textColor, backgroundColor: props.background }}>
+              <Pill
+                key={i}
+                style={{
+                  color:
+                    props.textColor ||
+                    (props.background && /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i.test(props.background)
+                      ? makeColorAccessible(props.background)
+                      : undefined),
+                  backgroundColor: props.background,
+                }}
+              >
                 {user.name}
               </Pill>
             ))
         )}
-      </ContributorsList>
-    </ContributorsWrapper>
+      </div>
+    </div>
   );
 }
 

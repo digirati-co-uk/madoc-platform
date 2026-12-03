@@ -1,4 +1,5 @@
 import { parseUrn } from '../../../../utility/parse-urn';
+import { cachePromise } from '../../../../utility/cache-helper';
 import { ExportFile } from '../../server-export';
 import { ExportConfig } from '../../types';
 import {
@@ -15,8 +16,6 @@ type NormalizedTabularCellReview = {
   column: string;
   comment?: string;
 };
-
-const projectFieldOrderMapCache = new Map<number, Promise<Map<string, number>>>();
 
 function toNormalizedReview(flag: TabularCellFlag): NormalizedTabularCellReview {
   const trimmedComment = typeof flag.comment === 'string' ? flag.comment.trim() : '';
@@ -163,9 +162,12 @@ export const canvasModelExport: ExportConfig = {
   },
 
   async exportData(subject, options) {
-    const project = options.config && options.config.project_id ? parseUrn(options.config.project_id.uri) : undefined;
+    const projectFieldOrderMapCache = new Map<number, Promise<Map<string, number>>>();
+    const selection = options.config?.project_id;
+    const uri = typeof selection === 'string' ? selection : selection?.uri;
+    const project = uri ? parseUrn(uri) : undefined;
     const contextProjectId = getProjectIdFromContext(options.context);
-    const configuredProjectId = toNumericProjectId(project?.id);
+    const configuredProjectId = project?.type === 'project' ? project.id : undefined;
     const resolvedProjectId = configuredProjectId ?? contextProjectId;
     const format = options.config?.format || 'json';
 
@@ -174,6 +176,15 @@ export const canvasModelExport: ExportConfig = {
       format,
       reviews: !!options.config?.reviews,
     });
+
+    if (options.config?.redactContributors && format === 'capture-model') {
+      for (const model of resp.models as import('../../../../frontend/shared/capture-models/types/capture-model').CaptureModel[]) {
+        delete model.contributors;
+        for (const revision of model.revisions || []) {
+          delete revision.authors;
+        }
+      }
+    }
 
     const getFieldOrderMapForProject = async (projectId: number | undefined) => {
       if (projectId === undefined) {
@@ -187,8 +198,14 @@ export const canvasModelExport: ExportConfig = {
 
       const loadFieldOrderMap = (async () => {
         try {
-          const projectDetails = await options.api.getProject(projectId);
-          return getTabularFieldOrderMap(projectDetails?.template_config);
+          return await cachePromise(
+            `canvas-model-field-order:${projectId}`,
+            async () => {
+              const projectDetails = await options.api.getProject(projectId);
+              return getTabularFieldOrderMap(projectDetails?.template_config);
+            },
+            5 * 60 * 1000
+          );
         } catch (err) {
           console.warn('Canvas model export: failed to load project template config for field ordering', {
             projectId,
@@ -202,20 +219,20 @@ export const canvasModelExport: ExportConfig = {
       return loadFieldOrderMap;
     };
 
-    // @todo it would be better if getSiteCanvasPublishedModels returned a project-id if known.
-    return Promise.all(
-      resp.models.map(async (model: any) => {
-        const modelProjectId = toNumericProjectId(resolvedProjectId ?? model?.projectId);
-        const fieldOrderMap = await getFieldOrderMapForProject(modelProjectId);
-        const pathProjectId = resolvedProjectId ?? modelProjectId ?? model?.projectId ?? 'unknown';
-
-        return ExportFile.json(
-          normalizeCanvasModelForExport(model, format, fieldOrderMap),
-          `/manifests/${options.subjectParent?.id}/models/${pathProjectId}/${options.config?.format || 'json'}/${subject
-            .id}.json`,
-          true
-        );
-      })
+    const byPath = new Map<string, Record<string, unknown>[]>();
+    const models: Record<string, unknown>[] = resp.models;
+    // Stable order makes the case with multiple models for a canvas reproducible.
+    for (const model of [...models].sort((a, b) => String(a.id ?? '').localeCompare(String(b.id ?? '')))) {
+      const modelProjectId = toNumericProjectId(resolvedProjectId ?? model?.projectId);
+      const fieldOrderMap = await getFieldOrderMapForProject(modelProjectId);
+      const pathProjectId = resolvedProjectId ?? modelProjectId ?? model?.projectId ?? 'unknown';
+      const path = `/manifests/${options.subjectParent?.id}/models/${pathProjectId}/${format}/${subject.id}.json`;
+      const group = byPath.get(path) ?? [];
+      group.push(normalizeCanvasModelForExport(model, format, fieldOrderMap));
+      byPath.set(path, group);
+    }
+    return Array.from(byPath, ([path, group]) =>
+      ExportFile.json(group.length === 1 ? group[0] : { models: group }, path, true)
     );
   },
 };

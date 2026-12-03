@@ -549,6 +549,12 @@ export const revisionStore: RevisionsModel = {
     }
   }),
 
+  setTabularAlignment: action((state, snapshot) => {
+    if (state.currentRevisionId && !state.currentRevisionReadMode) {
+      state.revisions[state.currentRevisionId].revision.tabularAlignment = snapshot;
+    }
+  }),
+
   setRevisionLabel: action((state, { revisionId: customRevisionId, label }) => {
     const revisionId = customRevisionId ? customRevisionId : state.currentRevisionId;
 
@@ -685,49 +691,71 @@ export const revisionStore: RevisionsModel = {
     // Push it onto the properties.
     (entity.properties[property] as CaptureModel['document'][]).push(newEntity);
   }),
-  removeInstance: action((state, { path, revisionId }) => {
+  removeInstance: action((state, { path, revisionId, replacementEntityId }) => {
     const [fieldProp, fieldId] = path.slice(-1)[0];
     const pathToResource = path.slice(0, -1);
     const entity = getRevisionFieldFromPath<CaptureModel['document']>(state, pathToResource, revisionId);
 
-    const fields = entity ? entity.properties[fieldProp] : undefined;
-    if (entity && fields) {
-      if (fields.length === 1) {
+    const fields = entity?.properties[fieldProp];
+    if (!entity || !fields) {
+      return;
+    }
+
+    const fieldOrEntity = (debug(fields) as Array<BaseField | CaptureModel['document']>).find(
+      field => field.id === fieldId
+    );
+    const targetRevisionId = revisionId ?? state.currentRevisionId;
+    let replacement: CaptureModel['document'] | undefined;
+    if (fields.length === 1) {
+      if (!replacementEntityId || !fieldOrEntity || !isEntity(fieldOrEntity)) {
         throw new Error('Cannot delete last item');
       }
-      const fieldOrEntity = (debug(fields) as any[]).find(f => f.id === fieldId);
-
-      if (state.currentRevisionId && fieldOrEntity.revision !== state.currentRevisionId) {
-        if (!state.revisions[state.currentRevisionId].revision.deletedFields) {
-          state.revisions[state.currentRevisionId].revision.deletedFields = [fieldOrEntity.id];
-        } else {
-          // @ts-ignore
-          state.revisions[state.currentRevisionId].revision.deletedFields.push(fieldOrEntity.id);
-        }
-      }
-
-      if (fieldOrEntity.type === 'entity') {
-        const { availableSelectors } = updateSelectorStore(fieldOrEntity);
-        if (availableSelectors.length) {
-          const availableSelectorIds = availableSelectors.map(f => f.id);
-          state.selector.availableSelectors = state.selector.availableSelectors.filter(
-            s => availableSelectorIds.indexOf(s.id) === -1
-          );
-          for (const sId of availableSelectorIds) {
-            delete state.selector.selectorPaths[sId];
-          }
-        }
-      } else {
-        if (fieldOrEntity.selector) {
-          state.selector.availableSelectors = state.selector.availableSelectors.filter(
-            s => s.id !== fieldOrEntity.selector.id
-          );
-          delete state.selector.selectorPaths[fieldOrEntity.selector];
-        }
-      }
-
-      entity.properties[fieldProp] = (fields as any[]).filter(f => f.id !== fieldId);
+      // Keep one empty instance to provide the model shape for the next addition.
+      replacement = createNewEntityInstance(debug(entity), fieldProp, false, targetRevisionId);
+      replacement.id = replacementEntityId;
     }
+    if (!fieldOrEntity) {
+      return;
+    }
+
+    if (targetRevisionId && fieldOrEntity.revision !== targetRevisionId) {
+      const revision = state.revisions[targetRevisionId].revision;
+      (revision.deletedFields ??= []).push(fieldOrEntity.id);
+    }
+
+    const removedSelectors = isEntity(fieldOrEntity)
+      ? updateSelectorStore(fieldOrEntity).availableSelectors
+      : fieldOrEntity.selector
+        ? [fieldOrEntity.selector]
+        : [];
+    const removedIds = new Set(removedSelectors.map(selector => selector.id));
+    if (removedIds.size > 0) {
+      const selector = state.selector;
+      selector.availableSelectors = selector.availableSelectors.filter(item => !removedIds.has(item.id));
+      selector.visibleSelectorIds = selector.visibleSelectorIds.filter(id => !removedIds.has(id));
+      if (selector.currentSelectorId && removedIds.has(selector.currentSelectorId)) {
+        selector.currentSelectorId = null;
+      }
+      if (selector.topLevelSelector && removedIds.has(selector.topLevelSelector)) {
+        selector.topLevelSelector = null;
+      }
+      for (const id of removedIds) {
+        delete selector.selectorPaths[id];
+        delete selector.selectorPreviewData[id];
+      }
+    }
+
+    if (replacement) {
+      const { availableSelectors, selectorPaths } = updateSelectorStore(replacement, [
+        ...pathToResource,
+        [fieldProp, replacement.id],
+      ]);
+      state.selector.availableSelectors.push(...availableSelectors);
+      Object.assign(state.selector.selectorPaths, selectorPaths);
+    }
+    entity.properties[fieldProp] = replacement
+      ? [replacement]
+      : (fields.filter(field => field.id !== fieldId) as typeof fields);
   }),
 
   // Computed selectors.

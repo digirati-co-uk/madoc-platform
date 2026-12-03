@@ -50,7 +50,7 @@ export class CrowdsourcingApi implements BaseExtension {
     return this.dataSources;
   }
 
-  async getCaptureModel(id: string, query?: { author?: string; published?: boolean }) {
+  async getCaptureModel(id: string, query?: { author?: string; published?: boolean; debug?: boolean }) {
     return this.api.request<{ id: string } & CaptureModel>(
       `/api/madoc/crowdsourcing/model/${id}${query ? `?${stringify(query)}` : ''}`
     );
@@ -61,6 +61,8 @@ export class CrowdsourcingApi implements BaseExtension {
     target_type?: string;
     derived_from?: string;
     all_derivatives?: boolean;
+    page?: number;
+    _all?: boolean;
   }) {
     return this.api.request<CaptureModelSnippet[]>(
       `/api/madoc/crowdsourcing/model${query ? `?${stringify(query)}` : ''}`

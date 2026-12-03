@@ -1,3 +1,7 @@
+import { AnnotationPageInput, CompleteAnnotationPageRequest } from '../types/schemas/annotations';
+import { AnnotationPageRecord, JsonObject } from '../iiif/types';
+import type { AnalyticsQuery, AnalyticsReport } from '../types/analytics';
+import type { RecordPageViewRequest } from '../types/schemas/analytics';
 import invariant from 'tiny-invariant';
 import {
   ActivityOptions,
@@ -16,7 +20,7 @@ import { plainTextSource } from '../extensions/capture-models/DynamicDataSources
 import { ExtensionManager } from '../extensions/extension-manager';
 import { NotificationExtension } from '../extensions/notifications/extension';
 import { getDefaultPageBlockDefinitions } from '../extensions/page-blocks/default-definitions';
-import { ExportResourceRequest } from '../extensions/project-export/types';
+import type { ProjectExportCreateInput } from '../extensions/project-export/standard-plan';
 import { PageBlockExtension } from '../extensions/page-blocks/extension';
 import { MediaExtension } from '../extensions/media/extension';
 import { ProjectExportExtension } from '../extensions/project-export/extension';
@@ -42,10 +46,13 @@ import {
 import { PublicUserProfile, Site, SiteUser, UserInformationRequest } from '../extensions/site-manager/types';
 import { ProjectManifestTasks } from '../types/manifest-tasks';
 import { NoteListResponse } from '../types/personal-notes';
-import { Pm2Status } from '../types/pm2';
+import { Pm2StatusResponse } from '../types/pm2';
+import type { IIIFBackfillTask } from './tasks/backfill-all-iiif-properties';
 import { CreateProjectUpdate, ProjectFeedback, ProjectMember, ProjectUpdate } from '../types/projects';
 import { BullMqCancelSearchIndexResult, BullMqResumeQueueResult, BullMqSnapshot } from '../types/bullmq-status';
 import { ResourceLinkResponse } from '../types/schemas/linking';
+import { configurationLayers } from '../utility/configuration-layers';
+import type { SettingsConfigurationSnapshot, SettingsConfigurationUpdate } from '../types/settings-configuration';
 import { ProjectConfiguration } from '../types/schemas/project-configuration';
 import { SearchIngestRequest, SearchResponse, SearchQuery } from '../types/search';
 import { SiteTerms } from '../types/site-terms';
@@ -91,6 +98,7 @@ import { SearchIndexTask } from './tasks/search-index-task';
 import { JsonProjectTemplate, ProjectTemplate } from '../extensions/projects/types';
 import { ApiKey } from '../types/api-key';
 import { TabularProjectTemplateConfig } from '../types/tabular-project-template-config';
+import type { TabularProjectMetadataUpdate } from '../types/schemas/tabular-project-metadata';
 import {
   ProjectSearchIndexConfiguration,
   ProjectSearchIndexDefinition,
@@ -251,17 +259,21 @@ export class ApiClient {
   }
 
   dispose() {
-    this.pageBlocks.dispose();
-    this.media.dispose();
+    this.pageBlocks?.dispose();
+    this.media?.dispose();
     this.tasks.dispose();
-    this.system.dispose();
-    this.themes.dispose();
+    this.system?.dispose();
+    this.themes?.dispose();
     this.notifications.dispose();
-    this.siteManager.dispose();
-    this.projectTemplates.dispose();
+    this.siteManager?.dispose();
+    this.projectTemplates?.dispose();
+    this.projectExport?.dispose();
+    this.webhooks?.dispose();
     this.crowdsourcing.dispose();
     this.errorHandlers = [];
     this.errorRecoveryHandlers = [];
+    this.debugRequestHandlers = [];
+    this.debugRequests = [];
   }
 
   private getJwt() {
@@ -451,6 +463,9 @@ export class ApiClient {
     }
 
     this.debugRequests.push(request);
+    if (this.debugRequests.length > 200) {
+      this.debugRequests.shift();
+    }
     for (const handler of this.debugRequestHandlers) {
       handler(request);
     }
@@ -489,50 +504,55 @@ export class ApiClient {
           return;
         }
         loading = true;
-        this.getTask(taskId, { all: true, root_statistics: root }).then(latestTask => {
-          loading = false;
-          if (latestTask.status === 3) {
-            clearInterval(intervalId);
-            resolve(after(latestTask as any));
-            return;
-          }
-          if (latestTask.status === -1) {
-            clearInterval(intervalId);
-            reject(latestTask);
-          }
-
-          if (setRootStatistics) {
-            if (latestTask.root_statistics) {
-              setRootStatistics(latestTask.root_statistics);
+        this.getTask(taskId, { all: true, root_statistics: root })
+          .then(latestTask => {
+            loading = false;
+            if (latestTask.status === 3) {
+              clearInterval(intervalId);
+              resolve(after(latestTask as any));
+              return;
             }
-          }
+            if (latestTask.status === -1) {
+              clearInterval(intervalId);
+              reject(latestTask);
+            }
 
-          if (percent) {
-            if (latestTask.root_statistics) {
-              const remaining = latestTask.root_statistics.done + latestTask.root_statistics.error;
-              const total =
-                remaining +
-                latestTask.root_statistics.progress +
-                latestTask.root_statistics.accepted +
-                latestTask.root_statistics.not_started;
+            if (setRootStatistics) {
+              if (latestTask.root_statistics) {
+                setRootStatistics(latestTask.root_statistics);
+              }
+            }
 
-              if (total > 0) {
+            if (percent) {
+              if (latestTask.root_statistics) {
+                const remaining = latestTask.root_statistics.done + latestTask.root_statistics.error;
+                const total =
+                  remaining +
+                  latestTask.root_statistics.progress +
+                  latestTask.root_statistics.accepted +
+                  latestTask.root_statistics.not_started;
+
+                if (total > 0) {
+                  percent(remaining / total);
+                }
+              } else if (latestTask.subtasks) {
+                const remaining = latestTask.subtasks.filter(t => t.status === 3 || t.status === -1).length || 0;
+                const total = latestTask.subtasks.length;
+
                 percent(remaining / total);
               }
-            } else if (latestTask.subtasks) {
-              const remaining = latestTask.subtasks.filter(t => t.status === 3 || t.status === -1).length || 0;
-              const total = latestTask.subtasks.length;
-
-              percent(remaining / total);
             }
-          }
 
-          if (progress) {
-            const remaining = latestTask.subtasks?.filter(t => t.status !== 3).length || 0;
+            if (progress) {
+              const remaining = latestTask.subtasks?.filter(t => t.status !== 3).length || 0;
 
-            progress(remaining);
-          }
-        });
+              progress(remaining);
+            }
+          })
+          .catch(error => {
+            clearInterval(intervalId);
+            reject(error);
+          });
       };
 
       intervalId = setInterval(tryReturn, interval) as any;
@@ -612,13 +632,13 @@ export class ApiClient {
         throw new NotFound(`${method} ${endpoint} not found`);
       }
 
-      if (response.status === 502) {
+      if (response.status === 502 && !this.isServer) {
         this.isDown = true;
         for (const err of this.errorHandlers) {
           err();
         }
         await new Promise(resolve => setTimeout(resolve, 3000));
-        // Always retry this error.
+        // Browser clients can wait for recovery; server requests must release their resources.
         return this.request(endpoint, { method, body, jwt });
       }
 
@@ -731,9 +751,11 @@ export class ApiClient {
     options: { siteSlug?: string } = {}
   ): Promise<T> {
     const userApi = this.asUser(user, options, true);
-    const resp = await callback(userApi as any);
-    userApi.dispose(); // Need to make sure extensions unregister their events properly.
-    return resp as T;
+    try {
+      return await callback(userApi);
+    } finally {
+      userApi.dispose();
+    }
   }
 
   async listApiKeys() {
@@ -763,7 +785,15 @@ export class ApiClient {
   }
 
   async getPm2Status() {
-    return this.request<{ list: Pm2Status[]; build: any; slowRequests: any }>(`/api/madoc/pm2/list`);
+    return this.request<Pm2StatusResponse>(`/api/madoc/pm2/list`);
+  }
+
+  async startIIIFBackfill() {
+    return this.request<IIIFBackfillTask & { id: string }>(`/api/madoc/system/iiif-backfill`, { method: 'POST' });
+  }
+
+  async getIIIFBackfillStatus() {
+    return this.request<{ task?: IIIFBackfillTask & { id: string } }>(`/api/madoc/system/iiif-backfill`);
   }
 
   getPm2LogsUrl(processId: number, lines = 100) {
@@ -805,6 +835,14 @@ export class ApiClient {
     return this.request<{ values: Array<{ value: string; label: string; language: string; total_items: number }> }>(
       `/api/madoc/iiif/metadata-values?label=${label}`
     );
+  }
+
+  async getAnalytics(query: AnalyticsQuery = {}) {
+    return this.request<AnalyticsReport>(`/api/madoc/analytics?${stringify(query)}`);
+  }
+
+  async recordPageView(body: RecordPageViewRequest) {
+    return this.publicRequest<void>('/madoc/api/analytics/page-view', undefined, { method: 'POST', body });
   }
 
   async getStatistics() {
@@ -914,18 +952,31 @@ export class ApiClient {
     });
   }
 
-  async createProjectExport(
-    id: string,
-    options: {
-      label: string;
-      summary?: string;
-      request: Omit<ExportResourceRequest, 'subject' | 'context'>;
-    }
-  ) {
+  async createProjectExport(id: string, options: ProjectExportCreateInput) {
     return this.request<{ task: ExportResourceTask }>(`/api/madoc/projects/${id}/export`, {
       method: 'POST',
       body: options,
     });
+  }
+
+  async retryProjectExport(id: string, taskId: string) {
+    return this.request<{ task: ExportResourceTask }>(
+      `/api/madoc/projects/${encodeURIComponent(id)}/export/${encodeURIComponent(taskId)}/retry`,
+      { method: 'POST' }
+    );
+  }
+
+  getProjectExportDownloadUrl(id: string, taskId: string) {
+    return this.projectExportFileUrl(id, taskId, 'download');
+  }
+
+  getProjectExportErrorsUrl(id: string, taskId: string) {
+    return this.projectExportFileUrl(id, taskId, 'errors');
+  }
+
+  private projectExportFileUrl(id: string, taskId: string, file: 'download' | 'errors') {
+    const site = this.getSiteSlug();
+    return `/s/${encodeURIComponent(site || 'default')}/madoc/api/projects/${encodeURIComponent(id)}/export/${encodeURIComponent(taskId)}/${file}`;
   }
 
   async getProjectDeletionSummary(id: number) {
@@ -950,6 +1001,13 @@ export class ApiClient {
       body: {
         template_config,
       },
+    });
+  }
+
+  async patchTabularProjectMetadata(id: number, metadata: TabularProjectMetadataUpdate) {
+    return this.request<void>(`/api/madoc/projects/${id}/template-config`, {
+      method: 'PATCH',
+      body: metadata,
     });
   }
 
@@ -1098,6 +1156,16 @@ export class ApiClient {
     });
   }
 
+  async revokeResourceClaimOnCanvas(
+    projectId: string | number,
+    claim: { taskId: string; canvasId: number; manifestId?: number; userId?: number }
+  ) {
+    return this.request<void>(`/api/madoc/projects/${projectId}/revoke-claim`, {
+      method: 'POST',
+      body: claim,
+    });
+  }
+
   async revokeResourceClaimOnManifest(projectId: string | number, manifestId: number) {
     return this.request<{ claim: CrowdsourcingTask }>(`/api/madoc/projects/${projectId}/revoke-claim`, {
       method: 'POST',
@@ -1213,15 +1281,29 @@ export class ApiClient {
     );
   }
 
-  async getProjectConfiguration(projectId: number, siteUrn: string): Promise<Partial<ProjectConfiguration>> {
-    const projectConfig = await this.getConfiguration<ProjectConfiguration>('madoc', [
-      siteUrn,
-      `urn:madoc:project:${projectId}`,
-    ]);
+  async getProjectConfiguration(
+    projectId: number | string,
+    siteUrn: string,
+    defaults: ProjectConfiguration
+  ): Promise<ProjectConfiguration> {
+    const scope = [siteUrn, `urn:madoc:project:${projectId}`];
+    const { effective } = await configurationLayers(
+      keys => this.getConfiguration<Partial<ProjectConfiguration>>('madoc', keys),
+      scope,
+      defaults
+    );
+    return effective;
+  }
 
-    return projectConfig.config && projectConfig.config[0] && projectConfig.config[0].config_object
-      ? projectConfig.config[0].config_object
-      : {};
+  async getSettingsConfiguration(projectId?: string) {
+    return this.request<SettingsConfigurationSnapshot>(`/api/madoc/configuration${projectId ? `?project_id=${encodeURIComponent(projectId)}` : ''}`);
+  }
+
+  async updateSettingsConfiguration(update: SettingsConfigurationUpdate, version: string, projectId?: string) {
+    return this.request<SettingsConfigurationSnapshot>(
+      `/api/madoc/configuration${projectId ? `?project_id=${encodeURIComponent(projectId)}` : ''}`,
+      { method: 'PATCH', headers: { 'If-Match': `"${version}"` }, body: update }
+    );
   }
 
   async getModelConfiguration(query: import('../routes/site/site-model-configuration').SiteModelConfigurationQuery) {
@@ -1359,6 +1441,54 @@ export class ApiClient {
 
   async getCollectionStatistics(id: number) {
     return this.request<{ manifests: number; canvases: number }>(`/api/madoc/iiif/collections/${id}/statistics`);
+  }
+
+  async getAnnotationPages(resourceId: number, summary = false) {
+    return this.request<{ pages: AnnotationPageRecord[] }>(
+      `/api/madoc/iiif/resources/${resourceId}/annotations${summary ? '?summary=true' : ''}`
+    );
+  }
+
+  async addAnnotationPage(resourceId: number, body: AnnotationPageInput) {
+    return this.request<AnnotationPageRecord>(`/api/madoc/iiif/resources/${resourceId}/annotations`, {
+      method: 'POST',
+      body,
+    });
+  }
+
+  async updateAnnotationPage(resourceId: number, pageId: number, body: AnnotationPageInput) {
+    return this.request<AnnotationPageRecord>(`/api/madoc/iiif/resources/${resourceId}/annotations/${pageId}`, {
+      method: 'PUT',
+      body,
+    });
+  }
+
+  async deleteAnnotationPage(resourceId: number, pageId: number) {
+    return this.request(`/api/madoc/iiif/resources/${resourceId}/annotations/${pageId}`, { method: 'DELETE' });
+  }
+
+  async refreshAnnotationPage(resourceId: number, pageId: number) {
+    return this.request<AnnotationPageRecord>(`/api/madoc/iiif/resources/${resourceId}/annotations/${pageId}/refresh`, {
+      method: 'POST',
+    });
+  }
+
+  async completeAnnotationPage(resourceId: number, pageId: number, body: CompleteAnnotationPageRequest) {
+    return this.request(`/api/madoc/iiif/resources/${resourceId}/annotations/${pageId}/complete`, {
+      method: 'POST',
+      body,
+    });
+  }
+
+  async importIIIFProperties(resourceId: number, resource: JsonObject, includeCanvases = false) {
+    return this.request(`/api/madoc/iiif/resources/${resourceId}/iiif-properties`, {
+      method: 'POST',
+      body: { resource, includeCanvases },
+    });
+  }
+
+  async backfillIIIFProperties(resourceId: number) {
+    return this.request<BaseTask>(`/api/madoc/iiif/resources/${resourceId}/iiif-backfill`, { method: 'POST' });
   }
 
   async createManifest(manifest: Partial<Manifest>, taskId?: string) {
@@ -1536,7 +1666,9 @@ export class ApiClient {
   }
 
   async getCanvasPlaintext(id: number) {
-    return this.request<{ found: boolean; transcription: string }>(`/api/madoc/iiif/canvases/${id}/plaintext`);
+    return this.request<{ found: boolean; transcription?: string; source?: string }>(
+      `/api/madoc/iiif/canvases/${id}/plaintext`
+    );
   }
 
   async getCanvasDeletionSummary(id: number) {
@@ -1665,7 +1797,7 @@ export class ApiClient {
   /**
    * @deprecated use api.crowdsourcing.getCaptureModel() instead
    */
-  async getCaptureModel(id: string, query?: { author?: string; published?: boolean }) {
+  async getCaptureModel(id: string, query?: { author?: string; published?: boolean; debug?: boolean }) {
     return this.crowdsourcing.getCaptureModel(id, query);
   }
 
@@ -1677,6 +1809,8 @@ export class ApiClient {
     target_type?: string;
     derived_from?: string;
     all_derivatives?: boolean;
+    page?: number;
+    _all?: boolean;
   }) {
     return this.crowdsourcing.getAllCaptureModels(query);
   }
@@ -2790,7 +2924,7 @@ export class ApiClient {
 
   async getProjectFieldsRaw(
     projectId: string | number,
-    query: { entity?: string; status?: 'approved' | 'drafts' | 'all' }
+    query: { entity?: string; status?: 'approved' | 'drafts' | 'all'; manifest_id?: number }
   ) {
     return this.request<
       Array<{
@@ -2802,6 +2936,9 @@ export class ApiClient {
         value: any;
         revision: string;
         revises: string;
+        selector?: import('../frontend/shared/capture-models/types/selector-types').BaseSelector | null;
+        document_selector?: import('../frontend/shared/capture-models/types/selector-types').BaseSelector | null;
+        status?: string | null;
         target: CaptureModel['target'];
       }>
     >(`/api/madoc/projects/${projectId}/raw-model-fields?${stringify(query)}`);

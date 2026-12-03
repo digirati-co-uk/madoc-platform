@@ -5,7 +5,169 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased](https://github.com/digirati-co-uk/madoc-platform/compare/v2.3.2...main)
+## [Unreleased](https://github.com/digirati-co-uk/madoc-platform/compare/v2.4.7...main)
+
+### Added
+
+- Added anonymous site analytics (NS-86)
+- Preserved additional IIIF manifest and canvas properties through import and export, and added storage and administration of embedded and remote annotation pages. ([MAD-1527](https://digirati.atlassian.net/browse/MAD-1527), [MAD-1528](https://digirati.atlassian.net/browse/MAD-1528))
+- Added imported annotations to the Madoc viewer on project and standalone manifest pages, with region highlighting and zoom controls.
+- Added annotation plaintext to transcriptions, search and capture-model prefilling, and displayed plaintext `seeAlso` resources as viewer transcriptions.
+- Added source-property restoration for existing manifests and a global-administrator-only backfill across all sites from System status, with progress and failure reporting.
+- Added draft canvas release on My work and admin unassignment in the canvas Assign dialog so another volunteer can claim the canvas. ([NS-94](https://digirati.atlassian.net/browse/NS-94))
+
+### Changed
+
+- Unified site and project settings in searchable panels with grouped contribution controls and read-only template locks. Specialist pages are listed under Settings in the admin sidebar. Each panel keeps its unsaved edits as admins navigate. Project settings show which values differ from the site defaults and can restore inheritance field by field. ([MAD-1618](https://digirati.atlassian.net/browse/MAD-1618))
+- Refreshed System status with migration and restart selectors, grouped service cards and access to each process instance's logs.
+- Combined slow-request statistics across server instances and added route search, sorting and reporting-instance details.
+- Added a Clear all filters button to Typesense search. It keeps the search text and scope and resets pagination. ([MAD-1614](https://digirati.atlassian.net/browse/MAD-1614))
+
+### Fixed
+
+- Refresh the signed-in view when returning to a tab after signing in or out elsewhere.
+- Reject stale sessions for missing or inactive users on admin pages and allow signing in again.
+- Let editors remove or restore the breadcrumbs and visible title independently on custom pages. ([MAD-1591](https://digirati.atlassian.net/browse/MAD-1591), [MAD-1558](https://digirati.atlassian.net/browse/MAD-1558))
+- Fixed project collection listings showing a single manifest as a collection. Collection administration also rejects manifest IDs. ([MAD-1604](https://digirati.atlassian.net/browse/MAD-1604))
+- Shortened oversized IIIF metadata during import and showed a warning while allowing the import to complete. ([MAD-1583](https://digirati.atlassian.net/browse/MAD-1583))
+- Fixed navigation and reloads on later pages of manifest import history. ([MAD-1601](https://digirati.atlassian.net/browse/MAD-1601))
+- Enforced the project’s review lock on the submitted canvas while keeping other canvases in the manifest available. ([MAD-1605](https://digirati.atlassian.net/browse/MAD-1605))
+- Fixed the Show and Hide manifests labels on the standard and tabular reviewer dashboards. ([MAD-1615](https://digirati.atlassian.net/browse/MAD-1615))
+- Preserved the original author’s byline when another administrator edits a project update. ([MAD-1549](https://digirati.atlassian.net/browse/MAD-1549))
+- Sorted project contributor statistics by completed submissions, highest first, with a stable order for ties. ([MAD-1552](https://digirati.atlassian.net/browse/MAD-1552))
+- [NS-30](https://digirati.atlassian.net/browse/NS-30) Fix saving the default capture field type, including fields registered while the editor is open ([d262a9c0](https://github.com/digirati-co-uk/madoc-platform/commit/d262a9c0)).
+- Fixed the H1 editor’s horizontal alignment label and made background images visible without enabling full width. ([MAD-1600](https://digirati.atlassian.net/browse/MAD-1600))
+- Clarified the registration CAPTCHA prompt in English, Dutch and Welsh. ([MAD-1616](https://digirati.atlassian.net/browse/MAD-1616))
+- [NS-10](https://digirati.atlassian.net/browse/NS-10) Allow updating transcription instructions and descriptions ([512549af](https://github.com/digirati-co-uk/madoc-platform/commit/512549af)).
+- Kept the progress bar and action button aligned across project grid cards with different description lengths. ([MAD-1603](https://digirati.atlassian.net/browse/MAD-1603))
+- Fixed the capture model editor freezing or crashing when dropdown options contain repeated values, including repeated blank lines.
+- Explained missing required fields or regions, cleared removed nested entries, and restored region previews on compatible IIIF services without tile metadata. ([MAD-1597](https://digirati.atlassian.net/browse/MAD-1597))
+- NS-92: Fixed duplicate capture model field labels and descriptions in the simple review panel for models with nested entities, preserving read-only field region details and crop previews.
+- Fixed the admin Media icon’s contrast on light and dark sidebar accents. ([MAD-1613](https://digirati.atlassian.net/browse/MAD-1613))
+- Wrapped long contributor lists and names inside the project contributors block to prevent horizontal scrolling. ([MAD-1619](https://digirati.atlassian.net/browse/MAD-1619))
+
+### Added
+
+- [NS-30](https://digirati.atlassian.net/browse/NS-30) Add guided capture formats with visible templates, automatic separators, examples and custom patterns ([25ad5527](https://github.com/digirati-co-uk/madoc-platform/commit/25ad5527)).
+- [NS-73](https://digirati.atlassian.net/browse/NS-73) [NS-78](https://digirati.atlassian.net/browse/NS-78) Show CSV export previews as tables with sticky headers and a 100-row preview limit ([dade49bb](https://github.com/digirati-co-uk/madoc-platform/commit/dade49bb)).
+- [NS-30](https://digirati.atlassian.net/browse/NS-30) Add numeric, time and date-time formats to capture text fields ([90623bc2](https://github.com/digirati-co-uk/madoc-platform/commit/90623bc2)).
+- [NS-49](https://digirati.atlassian.net/browse/NS-49) Allow bounded approved-contribution corrections with preserved attribution and search refresh ([56fb805c](https://github.com/digirati-co-uk/madoc-platform/commit/56fb805c)).
+- [NS-53](https://digirati.atlassian.net/browse/NS-53) Add a paginated crowdsourcing overview with status filters, sorting and cached canvas counts ([c3a9bbb0](https://github.com/digirati-co-uk/madoc-platform/commit/c3a9bbb0)).
+- [NS-73](https://digirati.atlassian.net/browse/NS-73) Add contributions CSV per manifest with resilient partial ZIP exports ([3b55501d](https://github.com/digirati-co-uk/madoc-platform/commit/3b55501d)).
+- [NS-78](https://digirati.atlassian.net/browse/NS-78) Add manifest CSV preview and download for a selected project ([3b55501d](https://github.com/digirati-co-uk/madoc-platform/commit/3b55501d)).
+- Added anonymous site analytics (NS-86)
+- Accepted remote annotation pages that omit empty `items` arrays, including Wellcome manifests, and isolated malformed embedded pages so they do not fail the resource import.
+- Preserved local annotation edits and removals during backfill, retained Presentation 2 extension properties and transcription text, and enforced publication restrictions when displaying imported annotations and plaintext.
+- NS-93: fixed CSS and styling issues from continued Tailwind migration
+
+<!--
+
+### Added
+
+### Changed
+
+### Fixed
+
+### Removed
+
+-->
+
+## [v2.4.7](https://github.com/digirati-co-uk/madoc-platform/compare/v2.4.6...v2.4.7)
+
+### Fixed
+
+- Fixed `translations/en/madoc.json` being invalid JSON (since v2.4.1), which made the admin localisation screen silently discard saved translations in the default namespace.
+- Made development-mode saving of missing translation keys write the file atomically, so concurrent server workers can no longer corrupt it.
+- Fixed collection metadata not appearing in the site sidebar when metadata display configuration was not loaded.
+
+## [v2.4.6](https://github.com/digirati-co-uk/madoc-platform/compare/v2.4.5...v2.4.6)
+
+### Changed
+
+- Excluded locally generated diagnostic reports from source control.
+- Defaulted to two to four server workers with 768 MiB memory recycling, readiness checks, graceful request draining and smaller per-worker database pools; kept two queue workers by default.
+
+### Fixed
+
+- Fixed growing extension registrations and retained API clients, including cleanup after failed requests and automation.
+- Released CSV target caches after each export and expired cached project field ordering.
+- Prevented plugin route wrappers from accumulating across repeated server renders.
+- Bounded API debug history to the latest 200 requests.
+- Stopped task polling after a failed request instead of retaining an idle polling timer.
+- Stopped server API requests from retrying gateway 502 responses indefinitely.
+- Cancelled API work when clients disconnect and bounded non-streaming server API requests to 90 seconds.
+- Released server-rendered API clients, query caches and stylesheets; aborted disconnected or timed-out renders and their prefetch requests.
+- Kept login signing keys consistent across workers during cold startup, legacy key conversion and invalid-key repair.
+- Reported user lookup database failures instead of rendering authenticated users as logged out.
+- Reused the active transaction when loading stored revisions and bounded database connection waits to prevent pool starvation.
+- Closed migration database pools after startup migrations finish or fail.
+
+### Added
+
+- Added repeatable diagnostics for API and server-rendering resource lifetimes.
+
+## [v2.4.5](https://github.com/digirati-co-uk/madoc-platform/compare/v2.4.4...v2.4.5)
+
+### Added
+
+- Added French translations #899
+
+## [v2.4.4](https://github.com/digirati-co-uk/madoc-platform/compare/v2.4.3...v2.4.4)
+
+### Fixed
+
+- Fix for project updates schema (v2)
+
+## [v2.4.3](https://github.com/digirati-co-uk/madoc-platform/compare/v2.4.2...v2.4.3)
+
+### Fixed
+
+- Fix for project updates schema
+
+## [v2.4.2](https://github.com/digirati-co-uk/madoc-platform/compare/v2.4.1...v2.4.2)
+
+### Fixed
+
+- Fix for checkboxes on capture models not being saved correctly
+
+## [v2.4.1](https://github.com/digirati-co-uk/madoc-platform/compare/v2.4.0...v2.4.1)
+
+### Added
+
+- Added support for resizing the capture model sidebar on Manifest projects (MAD-1587)
+- Added an optional "Save for later" button beside Submit on contribution pages.
+- Added a configurable site accent colour across site and administration controls, navigation, and search. ([MAD-1571](https://digirati.atlassian.net/browse/MAD-1571))
+- Added settings to open links in new tabs for HTML and Markdown blocks, project updates, and footer links. ([MAD-1588](https://digirati.atlassian.net/browse/MAD-1588))
+- Added cell-range copy/paste controls to the tabular editor, including paste into a single selected cell and brief success or failure feedback.
+- Added tabular image-alignment controls for nudging the grid and adjusting its left and right edges.
+
+### Changed
+
+- Improved Manifest model canvas navigation at narrow widths and added canvas selection and previous/next controls to Manifest review.
+- Improved capture-model submission and review previews, including clearer field layouts and linked autocomplete values.
+- Made search facet labels easier to read and hid facet groups with no available options. ([MAD-1589](https://digirati.atlassian.net/browse/MAD-1589))
+
+### Fixed
+
+- Kept working drafts available after saving and applied the configured short and long contribution expiry times correctly. ([MAD-1586](https://digirati.atlassian.net/browse/MAD-1586))
+- Fixed tabular CSV exports to include the complete column set and preserve blank rows.
+- Fixed tabular cell annotations so published selectors follow the saved image alignment, including older tabular models.
+- Fixed tabular alignment and row tracking when nudging or changing canvas zoom.
+- Fixed capture-model revision updates that could lose nested properties or move fields out of order.
+
+<!--
+
+### Added
+
+### Changed
+
+### Fixed
+
+### Removed
+
+-->
+
+## [v2.4.0](https://github.com/digirati-co-uk/madoc-platform/compare/v2.3.2...v2.4.0)
 
 ### Added
 
@@ -42,18 +204,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed external links on footer logos.
 - Fixed the IIIF Browser integration and refreshed its user-facing labels.
 
-<!--
-
-### Added
-
-### Changed
-
-### Fixed
-
-### Removed
-
--->
-
 ## [v2.3.3](https://github.com/digirati-co-uk/madoc-platform/compare/v2.3.2...v2.3.3)
 
 ### Fixed
@@ -67,6 +217,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added collection import warnings showing imported versus expected manifest counts, including warning states when manifest imports stop before completing.
 
 ### Changed
+
 - Improved project collection availability filtering and canvas/manifest status bars with shared status mapping, clearer submitted/completed/in-progress colours, and project-scoped "Show available" controls. ([MAD-1548](https://digirati.atlassian.net/browse/MAD-1548))
 
 ### Fixed

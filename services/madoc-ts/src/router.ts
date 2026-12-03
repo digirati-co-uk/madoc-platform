@@ -1,3 +1,15 @@
+import {
+  listAnnotations,
+  addAnnotation,
+  updateAnnotation,
+  deleteAnnotation,
+  refreshAnnotation,
+  completeAnnotation,
+  importProperties,
+  backfillProperties,
+} from './routes/iiif/annotations/manage-annotations';
+import { getStoredAnnotationPage } from './routes/iiif/annotations/get-annotation-page';
+import { getAnalytics, recordPageView } from './routes/analytics';
 import { router as activityStreamRoutes } from './activity-streams/router';
 import { getAuthRoutes } from './auth';
 import { router as captureModelRoutes } from './capture-model-server/router';
@@ -180,7 +192,12 @@ import { ping } from './routes/ping';
 import { assignRandomResource } from './routes/projects/assign-random-resource';
 import { assignReview } from './routes/projects/assign-review';
 import { createNewProject } from './routes/projects/create-new-project';
-import { createProjectExport } from './routes/projects/create-project-export';
+import {
+  createProjectExport,
+  downloadProjectExport,
+  downloadProjectExportErrors,
+  retryProjectExport,
+} from './routes/projects/create-project-export';
 import { createResourceClaim, prepareResourceClaim } from './routes/projects/create-resource-claim';
 import { deleteProjectCaptureModel } from './routes/projects/delete-project-capture-model';
 import { deleteProjectSummary } from './routes/projects/delete-project-summary';
@@ -232,6 +249,7 @@ import { updateProjectMetadata } from './routes/projects/update-project-metadata
 import { updateProjectNote } from './routes/projects/update-project-note';
 import { updateProjectStatus } from './routes/projects/update-project-status';
 import { updateProjectTemplateConfig } from './routes/projects/update-project-template-config';
+import { patchTabularProjectMetadataRoute } from './routes/projects/patch-tabular-project-metadata';
 import { updateResourceClaim } from './routes/projects/update-resource-claim';
 import { siteRoot } from './routes/root';
 import { batchIndex } from './routes/search/batch-index';
@@ -297,6 +315,7 @@ import { siteProjectRecent } from './routes/site/site-project-recent';
 import { siteProjectUpdates } from './routes/site/site-project-updates';
 import { siteProjects } from './routes/site/site-projects';
 import { sitePublishedModels } from './routes/site/site-published-models';
+import { iiifBackfillStatus, startIIIFBackfill } from './routes/admin/iiif-backfill';
 import { siteSearch } from './routes/site/site-search';
 import { siteTaskMetadata } from './routes/site/site-task-metadata';
 import { termListProxy } from './routes/site/site-term-proxy';
@@ -420,6 +439,8 @@ export const router = new TypedRouter({
   'create-delegated-task': [TypedRouter.POST, '/api/madoc/delegated', createDelegatedRequest],
 
   'update-site-configuration': [TypedRouter.POST, '/api/madoc/configuration', updateSiteConfiguration],
+  'get-settings-configuration': [TypedRouter.GET, '/api/madoc/configuration', updateSiteConfiguration],
+  'patch-settings-configuration': [TypedRouter.PATCH, '/api/madoc/configuration', updateSiteConfiguration],
   'get-model-configuration': [TypedRouter.GET, '/api/madoc/configuration/model', getModelConfiguration],
   'update-model-configuration': [TypedRouter.POST, '/api/madoc/configuration/model', updateModelConfiguration],
   'update-search-facet-configuration': [
@@ -658,6 +679,41 @@ export const router = new TypedRouter({
   ],
   'delete-canvas': [TypedRouter.DELETE, '/api/madoc/iiif/canvases/:id', deleteCanvasEndpoint],
 
+  'list-annotation-pages': [TypedRouter.GET, '/api/madoc/iiif/resources/:id/annotations', listAnnotations],
+  'add-annotation-page': [
+    TypedRouter.POST,
+    '/api/madoc/iiif/resources/:id/annotations',
+    addAnnotation,
+    { schemaName: 'AnnotationPageInput' },
+  ],
+  'update-annotation-page': [
+    TypedRouter.PUT,
+    '/api/madoc/iiif/resources/:id/annotations/:pageId',
+    updateAnnotation,
+    { schemaName: 'AnnotationPageInput' },
+  ],
+  'delete-annotation-page': [TypedRouter.DELETE, '/api/madoc/iiif/resources/:id/annotations/:pageId', deleteAnnotation],
+  'refresh-annotation-page': [
+    TypedRouter.POST,
+    '/api/madoc/iiif/resources/:id/annotations/:pageId/refresh',
+    refreshAnnotation,
+  ],
+  'complete-annotation-page': [
+    TypedRouter.POST,
+    '/api/madoc/iiif/resources/:id/annotations/:pageId/complete',
+    completeAnnotation,
+    { schemaName: 'CompleteAnnotationPageRequest' },
+  ],
+  'import-iiif-properties': [
+    TypedRouter.POST,
+    '/api/madoc/iiif/resources/:id/iiif-properties',
+    importProperties,
+    { schemaName: 'ImportIIIFPropertiesRequest' },
+  ],
+  'backfill-iiif-properties': [TypedRouter.POST, '/api/madoc/iiif/resources/:id/iiif-backfill', backfillProperties],
+  'backfill-all-iiif-properties': [TypedRouter.POST, '/api/madoc/system/iiif-backfill', startIIIFBackfill],
+  'backfill-all-iiif-properties-status': [TypedRouter.GET, '/api/madoc/system/iiif-backfill', iiifBackfillStatus],
+
   // Import API
   'import-manifest': [TypedRouter.POST, '/api/madoc/iiif/import/manifest', importManifest],
   'import-manifest-bulk': [TypedRouter.POST, '/api/madoc/iiif/import/manifest/bulk', importBulkManifests],
@@ -670,6 +726,13 @@ export const router = new TypedRouter({
   'update-linking': [TypedRouter.PUT, '/api/madoc/iiif/linking/:id', updateLinking],
 
   // Stats.
+  'get-analytics': [TypedRouter.GET, '/api/madoc/analytics', getAnalytics],
+  'record-page-view': [
+    TypedRouter.POST,
+    '/s/:slug/madoc/api/analytics/page-view',
+    recordPageView,
+    { schemaName: 'RecordPageViewRequest' },
+  ],
   'get-statistics': [TypedRouter.GET, '/api/madoc/iiif/statistics', statistics],
   'post-batch-index': [TypedRouter.POST, '/api/madoc/iiif/batch-index', batchIndex],
   'post-full-index': [TypedRouter.POST, '/api/madoc/iiif/reindex', fullReindex],
@@ -680,11 +743,7 @@ export const router = new TypedRouter({
   'create-project': [TypedRouter.POST, '/api/madoc/projects', createNewProject],
   'list-projects': [TypedRouter.GET, '/api/madoc/projects', listProjects],
   'get-project': [TypedRouter.GET, '/api/madoc/projects/:id', getProject],
-  'get-project-search-indexes': [
-    TypedRouter.GET,
-    '/api/madoc/projects/:id/search-indexes',
-    listProjectSearchIndexes,
-  ],
+  'get-project-search-indexes': [TypedRouter.GET, '/api/madoc/projects/:id/search-indexes', listProjectSearchIndexes],
   'create-project-search-index': [
     TypedRouter.POST,
     '/api/madoc/projects/:id/search-indexes',
@@ -713,7 +772,24 @@ export const router = new TypedRouter({
     indexProjectSearchIndex,
   ],
   'get-project-by-task': [TypedRouter.GET, '/api/madoc/project-by-task/:id', getProjectFromTask],
-  'export-project': [TypedRouter.POST, '/api/madoc/projects/:id/export', createProjectExport],
+  'export-project': [
+    TypedRouter.POST,
+    '/api/madoc/projects/:id/export',
+    createProjectExport,
+    { schemaName: 'ProjectExportCreateRequest' },
+  ],
+  'retry-project-export': [TypedRouter.POST, '/api/madoc/projects/:id/export/:taskId/retry', retryProjectExport],
+  'download-project-export': [
+    TypedRouter.GET,
+    '/s/:slug/madoc/api/projects/:id/export/:taskId/download',
+    downloadProjectExport,
+  ],
+  'download-project-export-errors': [
+    TypedRouter.GET,
+    '/s/:slug/madoc/api/projects/:id/export/:taskId/errors',
+    downloadProjectExportErrors,
+  ],
+
   'get-project-structure': [TypedRouter.GET, '/api/madoc/projects/:id/structure', getProjectStructure],
   'get-project-metadata': [TypedRouter.GET, '/api/madoc/projects/:id/metadata', getProjectMetadata],
   'update-project-metadata': [TypedRouter.PUT, '/api/madoc/projects/:id/metadata', updateProjectMetadata],
@@ -721,6 +797,12 @@ export const router = new TypedRouter({
     TypedRouter.PUT,
     '/api/madoc/projects/:id/template-config',
     updateProjectTemplateConfig,
+  ],
+  'patch-tabular-project-metadata': [
+    TypedRouter.PATCH,
+    '/api/madoc/projects/:id/template-config',
+    patchTabularProjectMetadataRoute,
+    { schemaName: 'TabularProjectMetadataUpdate' },
   ],
   'update-project-annotation-style': [
     TypedRouter.PUT,
@@ -1040,6 +1122,16 @@ export const router = new TypedRouter({
     '/s/:slug/madoc/api/manifests/:id/export/:version',
     siteManifestBuildOptions,
     { isPublic: true },
+  ],
+  'stored-annotation-page-options': [
+    TypedRouter.OPTIONS,
+    '/s/:slug/madoc/api/resources/:id/annotations/:pageId/:version',
+    siteManifestBuildOptions,
+  ],
+  'stored-annotation-page': [
+    TypedRouter.GET,
+    '/s/:slug/madoc/api/resources/:id/annotations/:pageId/:version',
+    getStoredAnnotationPage,
   ],
   'manifest-build': [TypedRouter.GET, '/s/:slug/madoc/api/manifests/:id/export/:version', siteManifestBuild],
   'collection-build-options': [

@@ -38,36 +38,12 @@ const InlineParagraphEntity: ProfileConfig['InlineEntity'] = props => {
   const { configuration } = useSlotContext();
   const { isModified } = useEntityDetails(entity);
   const { textOnlyOcrCorrection = false } = useModelPageConfiguration();
-  const [currentEntity, { path }] = useCurrentEntity();
-  const revisionId = Revisions.useStoreState(state => state.currentRevisionId);
-  const replaceEntityProperty = Revisions.useStoreActions(actions => actions.replaceEntityProperty);
-  const paragraphs = (currentEntity.properties[property] || []) as OcrParagraph[];
-  const [value, setValue] = useState(() => paragraphsToPlaintext(paragraphs));
-
   if (textOnlyOcrCorrection && entity.profile === PARAGRAPHS_PROFILE) {
-    if (paragraphs[0]?.id !== entity.id) {
-      return null;
-    }
-
     return (
-      <textarea
-        aria-label={entity.pluralLabel || entity.label || 'OCR transcription'}
-        className="min-h-80 w-full resize-y rounded border border-slate-300 bg-white p-3 font-mono leading-relaxed text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 read-only:bg-slate-100"
-        readOnly={!configuration.allowEditing}
-        value={value}
-        onChange={event => {
-          const nextValue = event.currentTarget.value;
-          setValue(nextValue);
-          if (revisionId) {
-            const reconciled = reconcileOcrText(paragraphs, nextValue, revisionId);
-            replaceEntityProperty({
-              path: path as Array<[string, string]>,
-              property,
-              value: reconciled.paragraphs,
-              deletedFieldIds: reconciled.deletedFieldIds,
-            });
-          }
-        }}
+      <OcrPropertyField
+        label={entity.pluralLabel || entity.label || 'OCR transcription'}
+        property={property}
+        entityId={entity.id}
       />
     );
   }
@@ -83,6 +59,54 @@ const InlineParagraphEntity: ProfileConfig['InlineEntity'] = props => {
     </InlineLine>
   );
 };
+
+function OcrPropertyField({ label, entityId, property }: { label: string; entityId: string; property: string }) {
+  const { configuration } = useSlotContext();
+  const [currentEntity, { path }] = useCurrentEntity();
+  const revisionId = Revisions.useStoreState(state => state.currentRevisionId);
+  const replaceEntityProperty = Revisions.useStoreActions(actions => actions.replaceEntityProperty);
+  const paragraphs = (currentEntity.properties[property] || []) as OcrParagraph[];
+  if (paragraphs[0]?.id !== entityId) return null;
+
+  return (
+    <OcrTextarea
+      key={`${currentEntity.id}:${revisionId || ''}`}
+      label={label}
+      text={paragraphsToPlaintext(paragraphs)}
+      onEdit={
+        configuration.allowEditing && revisionId
+          ? nextValue => {
+              const reconciled = reconcileOcrText(paragraphs, nextValue, revisionId);
+              replaceEntityProperty({
+                path: path as Array<[string, string]>,
+                property,
+                value: reconciled.paragraphs,
+                deletedFieldIds: reconciled.deletedFieldIds,
+                revisionId,
+              });
+            }
+          : undefined
+      }
+    />
+  );
+}
+
+function OcrTextarea({ label, text, onEdit }: { label: string; text: string; onEdit?: (text: string) => void }) {
+  const [value, setValue] = useState(text);
+  return (
+    <textarea
+      aria-label={label}
+      className="min-h-80 w-full resize-y rounded border border-slate-300 bg-white p-3 font-mono leading-relaxed text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 read-only:bg-slate-100"
+      readOnly={!onEdit}
+      value={onEdit ? value : text}
+      onChange={event => {
+        const nextValue = event.currentTarget.value;
+        onEdit?.(nextValue);
+        setValue(nextValue);
+      }}
+    />
+  );
+}
 
 const InlineParagraphWord: ProfileConfig['InlineField'] = props => {
   const { field, chooseField } = props;

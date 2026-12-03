@@ -1,4 +1,8 @@
-import { OcrParagraph, reconcileOcrText } from '../../../src/extensions/capture-models/Paragraphs/Paragraphs.helpers';
+import {
+  OcrParagraph,
+  PARAGRAPHS_PROFILE,
+  reconcileOcrText,
+} from '../../../src/extensions/capture-models/Paragraphs/Paragraphs.helpers';
 import { updateRevisionInDocument } from '../../../src/capture-model-server/server-filters/update-revision-in-document';
 import { filterRevises } from '../../../src/frontend/shared/capture-models/helpers/filter-revises';
 import { CaptureModel } from '../../../src/frontend/shared/capture-models/types/capture-model';
@@ -31,6 +35,7 @@ function paragraph(words: BaseField[]): OcrParagraph {
     id: 'paragraph',
     type: 'entity',
     label: 'Paragraph',
+    profile: PARAGRAPHS_PROFILE,
     properties: {
       lines: [
         {
@@ -134,6 +139,12 @@ describe('reconcileOcrText', () => {
   test('keeps reconciled words in order when the revision is saved', () => {
     const original = paragraph([word('ice', 10, 30), word('cream', 50, 50), word('today', 110, 50)]);
     expect(saveReconciledWords(original, 'icecream today').map(field => field.value)).toEqual(['icecream', 'today']);
+  });
+
+  test('saves words inserted before the first OCR word', () => {
+    expect(
+      saveReconciledWords(paragraph([word('world', 100, 40)]), 'hello brave world').map(field => field.value)
+    ).toEqual(['hello', 'brave', 'world']);
   });
 
   test('saves a word inserted between unchanged neighbours', () => {

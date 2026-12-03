@@ -11,7 +11,10 @@ import { ApiContext, useIsApiRestarting } from '../shared/hooks/use-api';
 import { ErrorMessage } from '../shared/callouts/ErrorMessage';
 import '../shared/capture-models/plugins';
 import { SiteProvider } from '../shared/hooks/use-site';
+import { accentCssVariables } from '../shared/utility/make-color-accessible';
+import { Helmet } from 'react-helmet';
 import { AdminSidebar } from './molecules/AdminSidebar';
+import { SettingsDraftsProvider } from './pages/settings/settings-drafts';
 import './index.css';
 
 export type AdminAppProps = {
@@ -48,6 +51,9 @@ const AdminApp: React.FC<AdminAppProps> = ({
 
   return (
     <div lang={i18n.language} dir={viewingDirection}>
+      <Helmet>
+        <style>{accentCssVariables(updatedSite.config?.accentColor)}</style>
+      </Helmet>
       <SiteProvider
         value={useMemo(
           () => ({
@@ -76,7 +82,9 @@ const AdminApp: React.FC<AdminAppProps> = ({
               </AdminLayoutMenu>
             ) : null}
             <AdminLayoutMain>
-              <RenderConfigRoutes routes={routes} />
+              <SettingsDraftsProvider>
+                <RenderConfigRoutes routes={routes} />
+              </SettingsDraftsProvider>
             </AdminLayoutMain>
           </AdminLayoutContainer>
         </ApiContext.Provider>
