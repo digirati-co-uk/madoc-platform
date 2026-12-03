@@ -40,6 +40,10 @@ export const updateResourceClaim: RouteMiddleware<
   }
 
   const resourceType = parseUrn(task.subject)?.type;
+  if (resourceType === 'manifest' && status === 3) {
+    throw new NotFound();
+  }
+
   const submittingManifest = resourceType === 'manifest' && status === 2;
   const updatingCanvasInReview =
     resourceType === 'canvas' && !canUpdateCanvasContributionInReview(task, status, revisionId);

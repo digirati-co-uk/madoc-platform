@@ -233,3 +233,14 @@ test('the legacy claim update rejects a string status before sending it to the t
   ).rejects.toThrow('Invalid status');
   expect(userApi.updateTask).not.toHaveBeenCalled();
 });
+
+test('the legacy claim update does not let a contributor approve their own manifest claim', async () => {
+  const { context, userApi } = setup({ status: 3 }, { modelPageOptions: { allowEarlyManifestSubmission: false } });
+  context.params.claimId = 'user-manifest-task';
+  context.state.jwt.scope.push('tasks.progress', 'models.revision');
+
+  await expect(
+    updateResourceClaim(context as unknown as Parameters<typeof updateResourceClaim>[0], jest.fn())
+  ).rejects.toMatchObject({ status: 404 });
+  expect(userApi.updateTask).not.toHaveBeenCalled();
+});
