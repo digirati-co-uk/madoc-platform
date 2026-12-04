@@ -16,7 +16,12 @@ import { CanvasManifestPagination } from './CanvasManifestPagination';
 import { CanvasTaskProgress } from '../features/canvas/CanvasTaskProgress';
 import { RequiredStatement } from './RequiredStatement';
 
-export const CanvasPageHeader: React.FC<{ subRoute?: string; title?: string }> = ({ subRoute, title }) => {
+interface CanvasPageHeaderProps {
+  subRoute?: string;
+  title?: string;
+}
+
+export function CanvasPageHeader({ subRoute, title }: CanvasPageHeaderProps) {
   const { manifestId, canvasId } = useRouteContext();
   const createLink = useRelativeLinks();
   const { t } = useTranslation();
@@ -32,9 +37,9 @@ export const CanvasPageHeader: React.FC<{ subRoute?: string; title?: string }> =
   }
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center' }}>
-      <div style={{ flex: '1 1 0px' }}>
-        <div style={{ fontSize: '24px' }}>
+    <div className="flex flex-col gap-x-3 sm:flex-row sm:items-center">
+      <div className="min-w-0 break-words sm:flex-1">
+        <div className="text-2xl">
           {title && title === 'canvasTitle' ? (
             <LocaleString>{canvas ? canvas.label : { en: ['...'] }}</LocaleString>
           ) : title && title === 'both' ? (
@@ -49,8 +54,8 @@ export const CanvasPageHeader: React.FC<{ subRoute?: string; title?: string }> =
         </div>
         <RequiredStatement />
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <ButtonRow>
+      <div className="flex min-w-0 max-w-full flex-wrap items-center justify-between">
+        <ButtonRow className="max-w-full flex-wrap gap-y-2">
           <AssignCanvasToUser />
 
           {!isAdmin && !canProgress ? null : <CanvasTaskProgress />}
@@ -70,7 +75,7 @@ export const CanvasPageHeader: React.FC<{ subRoute?: string; title?: string }> =
       </div>
     </div>
   );
-};
+}
 
 blockEditorFor(CanvasPageHeader, {
   type: 'default.CanvasPageHeader',
