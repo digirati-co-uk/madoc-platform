@@ -19,15 +19,27 @@ type CollectionViewType = {
   variables: { id: number; page: number };
 };
 
+function isCollectionMissing(data: CollectionFull | undefined) {
+  return data?.collection.source === 'not-found';
+}
+
 export const CollectionView: UniversalComponent<CollectionViewType> = createUniversalComponent<CollectionViewType>(
   () => {
     const { t } = useTranslation();
     const { id } = useParams<{ id: string }>();
     const site = useSite();
-    const { resolvedData, status } = usePaginatedData(CollectionView);
+    const { latestData, resolvedData, status } = usePaginatedData(CollectionView);
 
-    if (status === 'error' || resolvedData?.collection.source === 'not-found') {
+    if (status === 'error') {
       return <ErrorPage />;
+    }
+
+    if (isCollectionMissing(latestData)) {
+      return (
+        <WidePage>
+          <h1>{t('Collection not found')}</h1>
+        </WidePage>
+      );
     }
 
     const { collection, pagination } = resolvedData || {
@@ -77,5 +89,6 @@ export const CollectionView: UniversalComponent<CollectionViewType> = createUniv
     getKey(params, query) {
       return ['collections', { id: Number(params.id), page: query.page || 1 }];
     },
+    isNotFound: isCollectionMissing,
   }
 );

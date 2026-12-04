@@ -62,6 +62,10 @@ export const adminFrontend: RouteMiddleware = async context => {
       return;
     }
 
+    if (result.notFound) {
+      context.response.status = 404;
+    }
+
     if (process.env.NODE_ENV === 'development') {
       const viteProtocol =
         fs.existsSync('/home/node/app/openssl-certs/local-key.pem') &&
