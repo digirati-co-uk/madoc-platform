@@ -16,6 +16,7 @@ import { SitePlugin } from '../../../types/schemas/plugins';
 import { CreateRouteType } from '../../types';
 import { ResolvedTheme } from '../../../types/themes';
 import { defaultTheme } from '../capture-models/editor/themes';
+import { DocumentLanguage } from '../components/DocumentLanguage';
 import { ErrorPage } from '../components/NotFoundPage';
 import { Spinner } from '../icons/Spinner';
 import { Madoc } from '../plugins/globals';
@@ -135,6 +136,7 @@ export async function renderClient(
           <ReactQueryCacheProvider>
             <Hydrate state={dehydratedState}>
               <I18nextProvider i18n={i18n}>
+                <DocumentLanguage />
                 <BrowserRouter basename={basename}>
                   <ScrollTop />
                   <DndProvider backend={MultiBackend} options={HTML5toTouch}>

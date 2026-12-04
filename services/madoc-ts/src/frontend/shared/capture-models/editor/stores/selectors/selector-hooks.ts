@@ -159,6 +159,8 @@ export function useSelectorHandlers() {
 
   return {
     visibleSelectors,
+    paths,
+    subtreePath,
     onClickDisplaySelector,
     onClickAdjacentSelector,
     onClickTopLevelSelector,
@@ -246,7 +248,8 @@ export const SelectorRenderer = React.memo(_SelectorRenderer, (a, b) => {
     Boolean(a.options.isAdjacent) === Boolean(b.options.isAdjacent) &&
     Boolean(a.options.hidden) === Boolean(b.options.hidden) &&
     Boolean(a.options.updateSelector) === Boolean(b.options.updateSelector) &&
-    Boolean(a.options.selectorPreview) === Boolean(b.options.selectorPreview)
+    Boolean(a.options.selectorPreview) === Boolean(b.options.selectorPreview) &&
+    Boolean(a.options.updateSelectorPreview) === Boolean(b.options.updateSelectorPreview)
   );
 });
 
@@ -299,7 +302,8 @@ export function useAllSelectors(
     topLevelSelectors?: boolean;
     displaySelectors?: boolean;
     currentSelector?: boolean;
-  } = {}
+  } = {},
+  showInlineFieldPreviews = false
 ) {
   const selectors = Revisions.useStoreState(state => state.resolvedSelectors);
   const selectorHandlers = useSelectorHandlers();
@@ -379,7 +383,14 @@ export function useAllSelectors(
       continue;
     }
 
-    // Render hidden selectors.
+    // The two-level editor displays nested fields even when their overlays remain hidden.
+    const { paths, subtreePath, updateSelectorPreview } = selectorHandlers;
+    const path = paths[selector.id];
+    const isInlineBox =
+      showInlineFieldPreviews &&
+      selector.type === 'box-selector' &&
+      path?.length === subtreePath.length + 2 &&
+      subtreePath.every(([term, id], index) => path[index][0] === term && path[index][1] === id);
     hidden.push(
       React.createElement(SelectorRenderer, {
         key: 'hook_' + selector.id,
@@ -390,6 +401,7 @@ export function useAllSelectors(
           bucket: 'hidden',
           hidden: true,
           readOnly: true,
+          updateSelectorPreview: isInlineBox ? updateSelectorPreview : undefined,
         },
       })
     );

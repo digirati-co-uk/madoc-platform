@@ -5,6 +5,7 @@ const ssrHeadToken = '<!--ssr-head-->';
 const ssrOutletToken = '<!--ssr-outlet-->';
 
 export interface RenderedStaticDocument {
+  language?: string;
   htmlAttributes: string;
   bodyAttributes: string;
   head: string;
@@ -15,9 +16,13 @@ export interface RenderedStaticDocument {
 }
 
 export function renderStaticDocument(template: string, renderResult: RenderedStaticDocument): StaticPageResponse {
+  const escapedLanguage = renderResult.language?.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  const htmlAttributes = [escapedLanguage ? `lang="${escapedLanguage}"` : '', renderResult.htmlAttributes]
+    .filter(Boolean)
+    .join(' ');
   const withInjectedHeadAndAttributes = template
     .replace(ssrHeadToken, renderResult.head)
-    .replace('<html>', `<html ${renderResult.htmlAttributes}>`)
+    .replace('<html>', () => (htmlAttributes ? `<html ${htmlAttributes}>` : '<html>'))
     .replace('<body>', `<body ${renderResult.bodyAttributes}>`);
 
   if (

@@ -12,18 +12,18 @@ interface AllProjectPaginatedItemsProps {
   grid?: boolean;
 }
 
-export const AllProjectsPaginatedItems: React.FC<AllProjectPaginatedItemsProps> = ({
+export function AllProjectsPaginatedItems({
   customButtonLabel,
   radius,
   background,
   grid,
-}) => {
+}: AllProjectPaginatedItemsProps) {
   const { resolvedData: data } = useProjectList();
 
   const Component = grid ? SingleProjectItem : SingleProject;
 
   return (
-    <div style={grid ? { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 } : undefined}>
+    <div className={grid ? 'grid min-w-0 grid-cols-1 gap-5 md:grid-cols-2' : undefined}>
       {data?.projects.map(project => (
         <Component
           key={project.id}
@@ -36,7 +36,7 @@ export const AllProjectsPaginatedItems: React.FC<AllProjectPaginatedItemsProps> 
       ))}
     </div>
   );
-};
+}
 
 blockEditorFor(AllProjectsPaginatedItems, {
   type: 'default.AllProjectsPaginatedItems',

@@ -20,6 +20,7 @@ export function createUniversalComponent<
     noSsr?: boolean;
     getData?: GetData;
     hooks?: AdditionalHooks[];
+    isNotFound?: (data: Definition['data'] | undefined) => boolean;
   }
 ): QueryComponent<Definition['data'], string, Definition['variables'], Definition['params'], Definition['query']> {
   const ReturnComponent: any = React.memo(Component);
@@ -28,5 +29,6 @@ export function createUniversalComponent<
   ReturnComponent.getData = options.getData;
   ReturnComponent.hooks = options.hooks;
   ReturnComponent.noSsr = options.noSsr;
+  ReturnComponent.isNotFound = options.isNotFound;
   return ReturnComponent;
 }

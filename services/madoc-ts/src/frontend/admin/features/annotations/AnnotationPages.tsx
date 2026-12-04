@@ -142,7 +142,7 @@ export function AnnotationPages({ resourceId, allowBackfill = false }: Annotatio
       ) : null}
 
       {data?.pages.map(page => {
-        const name = page.label || page.uri;
+        const name = page.label && page.label !== page.uri ? `${page.label} (${page.uri})` : page.uri;
         const sourceUrl = /^https?:\/\//i.test(page.uri) ? page.uri : undefined;
         return (
           <div key={page.id} className={card}>

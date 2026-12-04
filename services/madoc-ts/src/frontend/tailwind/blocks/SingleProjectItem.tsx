@@ -42,7 +42,7 @@ export function SingleProjectItem({ data, project, customButtonLabel }: SinglePr
   if (!data || !project) return null;
 
   return (
-    <div className="flex bg-white p-5 border gap-10 rounded-md">
+    <div className="flex flex-col gap-4 rounded-md border bg-white p-5 sm:flex-row sm:gap-10">
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <div className="break-words">
           <LocaleString as="h2" className="text-xl mb-0 mt-0">
@@ -64,14 +64,19 @@ export function SingleProjectItem({ data, project, customButtonLabel }: SinglePr
             <div className="h-3 bg-slate-100" />
           )}
           <div>
-            <Button $primary as={Link} to={createLink({ projectId: project.id })}>
+            <Button
+              $primary
+              as={Link}
+              to={createLink({ projectId: project.id })}
+              className="max-w-full break-words !whitespace-normal"
+            >
               {customButtonLabel ? <LocaleString>{customButtonLabel}</LocaleString> : t('Go to project')}
             </Button>
           </div>
         </div>
       </div>
       <div
-        className={`${thumbnail ? 'aspect-video' : 'aspect-square h-32'} w-64 max-w-[40%] justify-center flex rounded-xl overflow-hidden`}
+        className={`${thumbnail ? 'flex aspect-video w-full' : 'hidden aspect-square h-32 sm:flex'} justify-center overflow-hidden rounded-xl sm:w-64 sm:max-w-[40%]`}
       >
         {thumbnail ? (
           <HrefLink className="w-full h-full" href={createLink({ projectId: project.id })}>
