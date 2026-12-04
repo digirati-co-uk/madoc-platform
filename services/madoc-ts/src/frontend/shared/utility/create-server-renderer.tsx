@@ -419,6 +419,7 @@ export function createServerRenderer(
             ${routeData}
             ${devLoadingScript}
           `,
+        language: helmet.htmlAttributes.toComponent().lang ? undefined : i18next.language,
       } as const;
     } finally {
       userApi.dispose();
