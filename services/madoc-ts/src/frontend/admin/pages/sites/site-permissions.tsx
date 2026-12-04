@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { SelectRef } from '../../../shared/form/FunctionalSelect';
 import { useTranslation } from 'react-i18next';
 import { useMutation } from 'react-query';
-import { SiteUser } from '../../../../extensions/site-manager/types';
+import type { AdminSiteUserListEntry, SiteUser } from '../../../../extensions/site-manager/types';
+import { TwoFactorEnrollment } from '../../molecules/TwoFactorEnrollment';
 import { siteRoles } from '../../../config';
 import { Tag } from '../../../shared/capture-models/editor/atoms/Tag';
 import { Button, ButtonRow, SmallButton } from '../../../shared/navigation/Button';
@@ -18,7 +19,7 @@ import { serverRendererFor } from '../../../shared/plugins/external/server-rende
 import { AdminHeader } from '../../molecules/AdminHeader';
 import { SimpleTable } from '../../../shared/layout/SimpleTable';
 import { ColumnDef, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
-const columns: ColumnDef<SiteUser>[] = [
+const columns: ColumnDef<AdminSiteUserListEntry>[] = [
   {
     accessorKey: 'id',
     header: 'ID',
@@ -35,6 +36,11 @@ const columns: ColumnDef<SiteUser>[] = [
     accessorKey: 'site_role',
     header: 'Site role',
     cell: info => <Tag>{info.getValue() as string}</Tag>,
+  },
+  {
+    accessorKey: 'twoFactorEnabled',
+    header: 'Two-factor authentication',
+    cell: ({ row }) => <TwoFactorEnrollment enabled={row.original.twoFactorEnabled} />,
   },
   {
     id: 'actions',
@@ -91,7 +97,7 @@ export const SitePermissions = () => {
   const { t } = useTranslation();
   const api = useApi();
   const modal = useRef<any>(null);
-  const { data, refetch } = useData<{ users: SiteUser[] }>(SitePermissions);
+  const { data, refetch } = useData<{ users: AdminSiteUserListEntry[] }>(SitePermissions);
   const select = useRef<SelectRef>(null);
   const [selectedUser, setSelectedUser] = useState<AutocompleteUser | undefined>();
   const [selectedRole, setSelectedRole] = useState('');

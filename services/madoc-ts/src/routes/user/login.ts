@@ -1,3 +1,4 @@
+import { beginTwoFactorSignIn, safeAccountRedirect } from '../../utility/two-factor-session';
 import { siteState } from '../../middleware/site-state';
 import { RouteMiddleware } from '../../types/route-middleware';
 import { accountFrontend } from '../frontend/account-frontend';
@@ -20,8 +21,10 @@ export const loginPage: RouteMiddleware<{ slug: string }, { email: string; passw
     });
   };
 
-  const redirect = getFirstQueryValue(context.query.redirect);
-  const redirectTarget = redirect?.startsWith('/') ? redirect : `${SITE_PATH_PREFIX}/${context.params.slug}`;
+  const redirectTarget = safeAccountRedirect(
+    getFirstQueryValue(context.query.redirect),
+    `${SITE_PATH_PREFIX}/${context.params.slug}`
+  );
 
   const jwt = context.state.jwt;
   if (jwt) {
@@ -47,15 +50,12 @@ export const loginPage: RouteMiddleware<{ slug: string }, { email: string; passw
       const resp = await context.siteManager.verifyLogin(email, password);
       if (resp) {
         const { user, sites } = resp;
-        // Authenticate
-        context.state.authenticatedUser = {
-          role: user.role,
-          name: user.name,
-          id: user.id,
-          sites,
-        };
-
-        context.response.redirect(redirectTarget);
+        await beginTwoFactorSignIn(
+          context,
+          { role: user.role, name: user.name, id: user.id, sites },
+          context.params.slug,
+          redirectTarget
+        );
         return;
       } else {
         context.reactFormResponse = { loginError: true, email };

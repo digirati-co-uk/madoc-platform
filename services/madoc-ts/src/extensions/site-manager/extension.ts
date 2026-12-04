@@ -9,7 +9,8 @@ import {
   CreateSiteRequest,
   GetUser,
   Site,
-  SiteUser,
+  AdminSiteUserListEntry,
+  AdminUserListEntry,
   SystemConfig,
   UpdateInvitation,
   UpdateSiteRequest,
@@ -54,7 +55,7 @@ export class SiteManagerExtension implements BaseExtension {
   }
 
   getAllSiteUsers() {
-    return this.api.request<{ users: SiteUser[] }>(`/api/madoc/manage-site/users`);
+    return this.api.request<{ users: AdminSiteUserListEntry[] }>(`/api/madoc/manage-site/users`);
   }
 
   async updateUserRole(userId: number, site_role: string) {
@@ -180,7 +181,7 @@ export class SiteManagerExtension implements BaseExtension {
         arrayFormat: 'comma',
       }
     );
-    return this.api.request<{ users: User[]; pagination: Pagination }>(`/api/madoc/users?${queryString}`);
+    return this.api.request<{ users: AdminUserListEntry[]; pagination: Pagination }>(`/api/madoc/users?${queryString}`);
   }
 
   async getUserById(userId: number) {

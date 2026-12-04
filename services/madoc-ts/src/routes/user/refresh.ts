@@ -21,6 +21,7 @@ export const refreshToken: RouteMiddleware<{ slug: string }, { token: string }> 
     if (!hasExpired) {
       context.response.status = 200;
       context.response.body = { token };
+      return;
     }
 
     if (!canRefresh) {

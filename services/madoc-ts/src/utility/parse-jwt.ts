@@ -5,21 +5,23 @@ export function parseJWT(
   token: TokenReturn,
   asUser?: { userId?: number; siteId?: number; userName?: string }
 ): ApplicationState['jwt'] {
-  const userId = token.payload.service
-    ? token.payload.sub.split('urn:madoc:service:')[1]
-    : Number(token.payload.sub.split('urn:madoc:user:')[1]);
+  const { sub, iss, scope, name } = token.payload;
+  if (typeof sub !== 'string' || typeof iss !== 'string' || typeof scope !== 'string' || typeof name !== 'string') {
+    return;
+  }
 
-  const gateway = token.payload.iss === 'urn:madoc:gateway';
+  const gateway = iss === 'urn:madoc:gateway';
 
   const isService = !!token.payload.service;
 
   return {
     token: token.token,
+    twoFactor: isService ? undefined : token.payload.two_factor,
     user: {
-      id: isService && asUser ? asUser.userId : Number(token.payload.sub.split('urn:madoc:user:')[1]),
+      id: isService && asUser ? asUser.userId : Number(sub.split('urn:madoc:user:')[1]),
       service: isService,
-      serviceId: isService ? (userId as string) : undefined,
-      name: isService && asUser && asUser.userName ? asUser.userName : token.payload.name,
+      serviceId: isService ? sub.split('urn:madoc:service:')[1] : undefined,
+      name: isService && asUser && asUser.userName ? asUser.userName : name,
     },
     site: {
       gateway,
@@ -27,10 +29,10 @@ export function parseJWT(
         ? isService && asUser && asUser.siteId
           ? asUser.siteId
           : 0
-        : Number(token.payload.iss.split('urn:madoc:site:')[1]),
-      name: token.payload.iss_name,
+        : Number(iss.split('urn:madoc:site:')[1]),
+      name: token.payload.iss_name ?? '',
     },
-    scope: token.payload.scope.split(' ').filter(e => e),
-    context: [token.payload.iss],
+    scope: scope.split(' ').filter(e => e),
+    context: [iss],
   };
 }

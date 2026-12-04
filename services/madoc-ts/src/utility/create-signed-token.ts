@@ -1,3 +1,4 @@
+import type { TwoFactorSession } from '../types/two-factor';
 import { SignJWT } from 'jose';
 import { getPrivateKey } from './jose-keys';
 
@@ -11,6 +12,7 @@ export type TokenRequest = {
     name: string;
     id: number;
   };
+  twoFactor?: TwoFactorSession;
   expiresIn: number;
 };
 
@@ -52,6 +54,7 @@ export async function createSignedToken(req: TokenRequest) {
       scope: req.scope ? req.scope.join(' ') : undefined,
       iss_name: req.site ? req.site.name : undefined,
       name: req.user.name,
+      two_factor: req.twoFactor,
     })
       .setProtectedHeader({ typ: 'JWT', alg: 'RS256' })
       .setSubject(`urn:madoc:user:${req.user.id}`)

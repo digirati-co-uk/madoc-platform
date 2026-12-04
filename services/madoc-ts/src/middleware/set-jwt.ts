@@ -13,6 +13,22 @@ export const setJwt: RouteMiddleware<{ slug?: string }> = async (context, next) 
 
     const { cookiesToAdd, siteIds } = await getJwtCookies(context, user);
 
+    // A fresh sign-in replaces the browser's previous installation-wide session.
+    if (user.twoFactor) {
+      const prefix = context.externalConfig.cookieName || 'madoc';
+      const oldSlugs = (context.cookies.get('madoc-sites', { signed: true }) || '').split(',');
+      for (const slug of oldSlugs) {
+        if (slug && !siteIds?.includes(slug)) {
+          context.cookies.set(`${prefix}/${slug}`, '', {
+            path: `/s/${slug}`,
+            signed: true,
+            expires: new Date(0),
+            overwrite: true,
+          });
+        }
+      }
+    }
+
     for (const cookie of cookiesToAdd) {
       context.cookies.set(cookie.name, cookie.value, cookie.options);
     }

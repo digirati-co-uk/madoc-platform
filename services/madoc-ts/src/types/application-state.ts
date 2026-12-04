@@ -1,3 +1,4 @@
+import type { TwoFactorSession } from './two-factor';
 import { Site } from '../extensions/site-manager/types';
 import { CachedApiHelper } from '../utility/cached-api-helper';
 import { AuthenticatedUser } from './authenticated-user';
@@ -14,6 +15,7 @@ export interface ApplicationState {
   cachedApi: CachedApiHelper;
   site: Site;
   jwt?: {
+    twoFactor?: TwoFactorSession;
     token: string;
     scope: string[];
     context: string[];

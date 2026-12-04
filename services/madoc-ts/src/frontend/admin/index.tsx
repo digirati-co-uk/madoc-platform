@@ -5,6 +5,7 @@ import { ApiClient } from '../../gateway/api';
 import { useTranslation } from 'react-i18next';
 import { GlobalStyles } from '../shared/typography/GlobalStyles';
 import { AdminLayoutContainer, AdminLayoutMain, AdminLayoutMenu } from './components/AdminMenu';
+import { TwoFactorBanner } from '../shared/components/TwoFactorBanner';
 import { UserBar } from '../shared/components/UserBar';
 import { RenderConfigRoutes } from '../shared/utility/server-utils';
 import { ApiContext, useIsApiRestarting } from '../shared/hooks/use-api';
@@ -74,6 +75,7 @@ const AdminApp: React.FC<AdminAppProps> = ({
         <ApiContext.Provider value={api}>
           <GlobalStyles />
           <UserBar user={user} admin />
+          <TwoFactorBanner />
           {restarting ? <ErrorMessage>{t('Lost connection to server, retrying...')}</ErrorMessage> : null}
           <AdminLayoutContainer>
             {!isProjectCreationRoute ? (

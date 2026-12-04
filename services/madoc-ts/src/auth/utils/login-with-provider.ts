@@ -1,3 +1,4 @@
+import { beginTwoFactorSignIn } from '../../utility/two-factor-session';
 import { sql } from 'slonik';
 import { RouteMiddleware } from '../../types/route-middleware';
 
@@ -11,15 +12,10 @@ export const loginWithProvider: RouteMiddleware = async (context, next) => {
       const resp = await context.siteManager.getVerifiedLogin(foundUser.id);
       if (resp) {
         const { user, sites } = resp;
-        context.state.authenticatedUser = {
-          role: user.role,
-          name: user.name,
-          id: user.id,
-          sites,
-        };
+        await beginTwoFactorSignIn(context, { role: user.role, name: user.name, id: user.id, sites }, undefined, '/');
+      } else {
+        context.redirect('/');
       }
-      // @todo how to get the site they came from?
-      context.redirect('/');
       return;
     } else {
       // Register?

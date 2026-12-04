@@ -17,7 +17,11 @@ export async function getJwtCookies(
   const cookiesToAdd: Array<{ name: string; value: string; options: any }> = [];
   let lastToken;
   let siteToken;
-  const expiresIn = context.externalConfig.tokenExpires || DEFAULT_TOKEN_EXPIRY; // 7-day token.
+  const normalExpiry = context.externalConfig.tokenExpires || DEFAULT_TOKEN_EXPIRY;
+  const expiresIn = user.twoFactor
+    ? Math.min(normalExpiry, user.twoFactor.expiresAt - Math.floor(Date.now() / 1000))
+    : normalExpiry;
+  if (expiresIn <= 0) return { cookiesToAdd: [] };
   const cookieName = context.externalConfig.cookieName || 'madoc';
   const refreshWindow = context.externalConfig.tokenRefresh || DEFAULT_TOKEN_REFRESH; // 24-hour refresh
 
@@ -25,9 +29,11 @@ export async function getJwtCookies(
   // Loop all of the sites the user is to be logged into.
   for (const site of user.sites) {
     // Find the scopes for this site and user with this role.
-    const scopesForJWT = await context.connection.any<{ scope: string }>(
-      sql`SELECT scope FROM jwt_site_scopes WHERE site_id=${site.id} AND role=${site.role}`
-    );
+    const scopesForJWT = user.twoFactor?.restricted
+      ? [{ scope: 'account.two-factor' }]
+      : await context.connection.any<{ scope: string }>(
+          sql`SELECT scope FROM jwt_site_scopes WHERE site_id=${site.id} AND role=${site.role}`
+        );
 
     if (scopesForJWT.length === 0 && !retry) {
       // @todo May need to sync JWTs here in Postgres.
@@ -39,6 +45,7 @@ export async function getJwtCookies(
     const token = await createSignedToken({
       site: { id: site.id, name: site.title },
       user,
+      twoFactor: user.twoFactor,
       scope: scopesForJWT.map(s => s.scope),
       expiresIn,
     });
@@ -55,7 +62,7 @@ export async function getJwtCookies(
       value: token,
       options: {
         path: domain,
-        maxAge: (expiresIn + refreshWindow) * 1000,
+        maxAge: (expiresIn + (user.twoFactor ? 0 : refreshWindow)) * 1000,
         overwrite: true,
         signed: true,
         httpOnly: false,
@@ -73,5 +80,5 @@ export async function getJwtCookies(
     return { lastToken: siteToken, cookiesToAdd, siteIds };
   }
 
-  return { lastToken, cookiesToAdd, siteIds };
+  return { lastToken: siteId === undefined ? lastToken : undefined, cookiesToAdd, siteIds };
 }

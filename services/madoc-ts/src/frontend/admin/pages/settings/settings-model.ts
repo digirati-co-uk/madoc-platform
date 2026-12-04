@@ -432,6 +432,7 @@ const PANEL_DEFINITIONS: SettingsPageDefinition[] = [
         scope: 'site',
         links: [
           { label: 'Manage site users and permissions', href: '/site/permissions', menuLabel: 'Users & permissions' },
+          { label: 'Installation users and two-factor policy', href: '/global/users', globalAdminOnly: true },
         ],
       },
       {
