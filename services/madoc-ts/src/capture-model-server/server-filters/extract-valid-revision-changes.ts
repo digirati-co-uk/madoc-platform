@@ -1,3 +1,4 @@
+import { PARAGRAPHS_PROFILE } from '../../extensions/capture-models/Paragraphs/Paragraphs.helpers';
 import { traverseDocument } from '../../frontend/shared/capture-models/helpers/traverse-document';
 import { validateRevision } from '../../frontend/shared/capture-models/helpers/validate-revision';
 import { CaptureModel } from '../../frontend/shared/capture-models/types/capture-model';
@@ -29,6 +30,22 @@ export function extractValidRevisionChanges(
     allowCustomStructure,
   });
   const allIds: string[] = [];
+  const ocrLineIds = new Set<string>();
+  traverseDocument(captureModel.document, {
+    visitEntity(entity) {
+      if (entity.profile === PARAGRAPHS_PROFILE) {
+        for (const line of entity.properties.lines || []) {
+          ocrLineIds.add(line.id);
+        }
+      }
+    },
+  });
+  const requestOcrLines = new Map<string, CaptureModel['document']>();
+  traverseDocument(req.document, {
+    visitEntity(entity) {
+      if (ocrLineIds.has(entity.id)) requestOcrLines.set(entity.id, entity);
+    },
+  });
   const mutations: Record<
     string,
     Array<
@@ -48,6 +65,7 @@ export function extractValidRevisionChanges(
           id: string;
           type: 'field';
           field: BaseField;
+          preserveOcrOrder: boolean;
           term: string;
           before: [string | null, number];
         }
@@ -78,12 +96,14 @@ export function extractValidRevisionChanges(
         if (allowCanonicalChanges || /*parent.immutable && */ field.revision === req.revision.id) {
           allIds.push(field.id);
           mutations[parent.id] = mutations[parent.id] ? mutations[parent.id] : [];
+          const ocrLine = term === 'text' ? requestOcrLines.get(parent.id) : undefined;
           mutations[parent.id].push({
             id: field.id,
             type: 'field',
             field,
             term,
-            before: getBefore(field, term, parent),
+            before: getBefore(field, term, ocrLine || parent),
+            preserveOcrOrder: Boolean(ocrLine),
           });
         }
       },
