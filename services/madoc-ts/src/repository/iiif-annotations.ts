@@ -55,11 +55,12 @@ export async function requireIIIFResource(
   connection: CommonQueryMethodsType,
   siteId: number,
   resourceId: number,
-  admin = true
+  admin = true,
+  allowPublishedProjectCollection = false
 ) {
   const resource = await connection.maybeOne<{
     source: string;
-    resource_type: 'manifest' | 'canvas';
+    resource_type: 'manifest' | 'canvas' | 'collection';
     revision: string;
   }>(sql`
     select r.source, d.resource_type, d.iiif_updated_at::text as revision
@@ -67,6 +68,11 @@ export async function requireIIIFResource(
     where d.site_id = ${siteId} and d.resource_id = ${resourceId}
       and d.resource_type in ('manifest', 'canvas', 'collection')
       and (${admin} or (d.resource_type in ('manifest', 'collection') and d.published = true) or (
+        ${allowPublishedProjectCollection} and d.resource_type = 'collection' and exists (
+          select 1 from iiif_project p
+          where p.site_id = d.site_id and p.collection_id = d.resource_id and p.status in (1, 2)
+        )
+      ) or (
         d.resource_type = 'canvas' and exists (
           select 1 from iiif_derived_resource_items i join iiif_derived_resource parent
             on parent.resource_id = i.resource_id and parent.site_id = i.site_id

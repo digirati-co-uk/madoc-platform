@@ -48,6 +48,8 @@ const columns = [
   'region_height',
   'image_service_url',
   'image_region_url',
+  'canvas_width',
+  'canvas_height',
 ];
 
 function* documentRows(
@@ -98,6 +100,8 @@ function* documentRows(
         region_width: coordinates?.width,
         region_height: coordinates?.height,
         ...imageRegionColumns(image, selector),
+        canvas_width: model.canvas_width,
+        canvas_height: model.canvas_height,
       };
     }
   }

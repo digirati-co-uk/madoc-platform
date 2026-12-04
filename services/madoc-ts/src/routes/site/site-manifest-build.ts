@@ -170,12 +170,17 @@ export const siteManifestBuildOptions: RouteMiddleware<{
   context.status = 204;
 };
 
-export const siteManifestBuild: RouteMiddleware<{
+type IIIFBuildParams = {
   slug: string;
   id: string;
   version: string;
   projectSlug?: string;
-}> = async context => {
+};
+
+export const siteCollectionBuild: RouteMiddleware<IIIFBuildParams> = context => buildIIIF(context, true);
+export const siteManifestBuild: RouteMiddleware<IIIFBuildParams> = context => buildIIIF(context, false);
+
+async function buildIIIF(context: Parameters<RouteMiddleware<IIIFBuildParams>>[0], collectionRoute: boolean) {
   const version = context.params.version;
   const debugParam = context.query.debug;
   const debugValue = Array.isArray(debugParam) ? debugParam[0] : debugParam;
@@ -205,12 +210,17 @@ export const siteManifestBuild: RouteMiddleware<{
     };
   };
 
+  const isAdmin = context.state.jwt?.site.id === context.state.site.id && !!context.state.jwt?.scope.includes('site.admin');
   const resourceInfo = await requireIIIFResource(
     context.connection,
     context.state.site.id,
     Number(context.params.id),
-    context.state.jwt?.site.id === context.state.site.id && !!context.state.jwt?.scope.includes('site.admin')
+    isAdmin,
+    collectionRoute
   );
+  if (collectionRoute && resourceInfo.resource_type !== 'collection') throw new NotFound();
+  // Collection contents vary by access and child publication, independently of the collection revision.
+  const cacheable = !debugEnabled && resourceInfo.resource_type !== 'collection';
   const cacheKey = `build-manifest-${context.params.slug}-${context.params.id}-${context.params.version}-${context.params.projectSlug}`;
   const cacheLookupStart = process.hrtime.bigint();
   const cached = cache.get(cacheKey) as { revision: string; data: unknown } | null;
@@ -219,7 +229,7 @@ export const siteManifestBuild: RouteMiddleware<{
 
   setManifestCorsHeaders(context as unknown as Context);
 
-  if (!debugEnabled && cached?.revision === resourceInfo.revision && !noCacheHeader.includes('no-cache')) {
+  if (cacheable && cached?.revision === resourceInfo.revision && !noCacheHeader.includes('no-cache')) {
     context.set('Cache-Control', 'public, no-cache');
     context.set('X-Cache', 'HIT');
     context.response.body = cached.data;
@@ -227,7 +237,7 @@ export const siteManifestBuild: RouteMiddleware<{
   }
 
   const updateCache = (data: unknown) => {
-    if (debugEnabled) {
+    if (!cacheable) {
       context.set('Cache-Control', 'no-store');
       return;
     }
@@ -286,7 +296,13 @@ export const siteManifestBuild: RouteMiddleware<{
 
       from iiif_derived_resource derived_manifest
       -- get the list of canvases
-      left join iiif_derived_resource_items manifest_items on derived_manifest.resource_id = manifest_items.resource_id and manifest_items.site_id = ${site.id}
+      left join iiif_derived_resource_items manifest_items
+        on derived_manifest.resource_id = manifest_items.resource_id and manifest_items.site_id = ${site.id}
+        and (${isAdmin} or derived_manifest.resource_type <> 'collection' or exists (
+          select 1 from iiif_derived_resource child
+          where child.site_id = manifest_items.site_id and child.resource_id = manifest_items.item_id
+            and child.published = true
+        ))
       -- get the IIIF data for the manifest
       left join iiif_resource iiif on (derived_manifest.resource_id = iiif.id or manifest_items.item_id = iiif.id)
       -- get metadata
@@ -883,7 +899,7 @@ export const siteManifestBuild: RouteMiddleware<{
       context.status = 404;
       return;
   }
-};
+}
 
 type RootCollectionRow = {
   resource_id: number;
