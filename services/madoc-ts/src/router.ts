@@ -297,6 +297,7 @@ import { siteDetails } from './routes/site/site-details';
 import { siteListProjectAssigneeStats } from './routes/site/site-list-project-assignee-stats';
 import { siteManifest } from './routes/site/site-manifest';
 import {
+  siteCollectionBuild,
   siteManifestBuild,
   siteManifestBuildOptions,
   siteRootCollection,
@@ -1154,7 +1155,7 @@ export const router = new TypedRouter({
     siteManifestBuildOptions,
     { isPublic: true },
   ],
-  'collection-build': [TypedRouter.GET, '/s/:slug/madoc/api/collections/:id/export/:version', siteManifestBuild],
+  'collection-build': [TypedRouter.GET, '/s/:slug/madoc/api/collections/:id/export/:version', siteCollectionBuild],
   'manifest-project-build-options': [
     TypedRouter.OPTIONS,
     '/s/:slug/madoc/api/projects/:projectSlug/export/manifest/:id/:version',
