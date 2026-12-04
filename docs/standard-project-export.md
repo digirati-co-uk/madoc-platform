@@ -9,8 +9,8 @@ IDs. IIIF source identifiers in the payload point to the original resources.
 | Path | Contents |
 | --- | --- |
 | `export-metadata.json` | Version, run scope, publication filter and coverage. |
-| `project-metadata.json` | Project `id`, `slug`, `capture_model_id`, and available language maps in `label` and `summary`. |
-| `manifests/<mid>/api.json` | Madoc manifest ID and original URI, available language maps, bibliographic metadata, rights and attribution. `canvas_order` lists the selected canvas IDs in manifest order. |
+| `project-metadata.json` | Project `id`, `slug`, `collection_id`, `capture_model_id`, and available language maps in `label` and `summary`. |
+| `manifests/<mid>/api.json` | Madoc manifest ID and original URI, available language maps, bibliographic metadata, rights and attribution. `madoc_url` opens the project viewer and `iiif_url` links to its Presentation 3 manifest. `canvas_order` lists the selected canvas IDs in manifest order. |
 | `manifests/<mid>/api/<cid>.json` | Madoc Canvas API object, with `source_id`, label, pixel width and height, and the available thumbnails, paintings and image services. Every selected canvas is included, even when it has no published model. |
 | `manifests/<mid>/models/<pid>/json/<cid>.json` | Simplified published capture-model data when a model is present. Consumers should allow optional values and repeated entries. |
 | `manifests/<mid>/models/<pid>/capture-model/<cid>.json` | Full published capture-model data when present. Use this representation for field and entity IDs, revision structure, and original selector precision. |
@@ -25,6 +25,8 @@ present. When a canvas has several published models, the model files contain
 a `models` array ordered by model ID. A single model keeps its object shape. Consume language maps directly whenever a downstream field needs
 multiple languages. Source image and authority links can be used by viewers
 after ingestion. Deriving records from the ZIP requires no source requests.
+Contribution CSVs include `canvas_width` and `canvas_height` in pixels when
+known, so consumers can scale region geometry without looking up each canvas.
 
 Resolved W3C annotations can include `madoc:imageRegionUrl`. Crops use
 rectangular bounds and a width of up to 256 pixels. They are available for
@@ -39,6 +41,8 @@ The descriptor has these fields:
 | `format`, `version` | `madoc-standard-export`, integer `1`. |
 | `run_id`, `retry_of` | Opaque export run identifier and optional predecessor. |
 | `project_id`, `project_slug` | Madoc project identity. |
+| `site_url`, `project_url` | Source Madoc site and project URLs. |
+| `project_iiif_collection_url` | Live Presentation 3 collection for the whole project. Use `scope` and the archive manifest files to identify resources included in a scoped export. |
 | `scope` | Object with `type` and `id`. A single manifest selection uses type `manifest`. An explicit set can include `manifest_ids` alongside the project type and ID. |
 | `publication` | `published`. |
 | `started_at`, `finished_at` | ISO 8601 timestamps that describe the observation window. |

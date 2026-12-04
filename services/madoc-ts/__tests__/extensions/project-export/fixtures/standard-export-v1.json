@@ -5,6 +5,9 @@
     "run_id": "run-4",
     "project_id": 4,
     "project_slug": "drawing-example",
+    "site_url": "https://madoc.example.org/s/demo",
+    "project_url": "https://madoc.example.org/s/demo/projects/drawing-example",
+    "project_iiif_collection_url": "https://madoc.example.org/s/demo/madoc/api/collections/24/export/3.0",
     "scope": {
       "type": "project",
       "id": 4
@@ -23,6 +26,7 @@
   },
   "project-metadata.json": {
     "id": 4,
+    "collection_id": 24,
     "slug": "drawing-example",
     "label": {
       "en": [
@@ -46,6 +50,8 @@
     "id": 25,
     "source": "https://example.org/iiif/manifest/25",
     "source_id": "https://example.org/iiif/manifest/25",
+    "madoc_url": "https://madoc.example.org/s/demo/projects/drawing-example/manifests/25",
+    "iiif_url": "https://madoc.example.org/s/demo/madoc/api/projects/drawing-example/export/manifest/25/3.0",
     "label": {
       "en": [
         "Volume"
@@ -190,5 +196,5 @@
     "type": "AnnotationPage",
     "items": []
   },
-  "project-data/contributions.csv": "original_manifest_id,original_canvas_id,madoc_canvas_id,madoc_contribution_id,contribution_data,capture_model_number,status,doc_id,field_key,revises\nhttps://example.org/iiif/manifest/25,https://example.org/iiif/canvas/42,42,caption-42,A bridge,model-42,approved,document-42,captions,caption-older\n"
+  "project-data/contributions.csv": "original_manifest_id,original_canvas_id,madoc_canvas_id,madoc_contribution_id,contribution_data,capture_model_number,status,doc_id,field_key,revises,canvas_width,canvas_height\nhttps://example.org/iiif/manifest/25,https://example.org/iiif/canvas/42,42,caption-42,A bridge,model-42,approved,document-42,captions,caption-older,1000,2000\n"
 }

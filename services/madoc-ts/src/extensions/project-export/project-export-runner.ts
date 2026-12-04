@@ -6,7 +6,9 @@ import { setTimeout } from 'timers/promises';
 import { sql } from 'slonik';
 import { config } from '../../config';
 import { createPostgresPool } from '../../database/create-postgres-pool';
+import { getProjectCollectionId } from '../../database/queries/project-queries';
 import type { ApiClient } from '../../gateway/api';
+import { gatewayHost } from '../../gateway/api.server';
 import { ApiError } from '../../utility/errors/api-error';
 import { getSiteApi } from '../../gateway/helpers/get-site-api';
 import type { ExportResourceTask } from '../../gateway/tasks/export-resource-task';
@@ -32,6 +34,7 @@ import { canvasApiExport } from './export-configs/canvas/canvas-api-export';
 import { canvasModelExport } from './export-configs/canvas/canvas-model-export';
 import { ExportFile } from './server-export';
 import { writeStandardContributions } from './standard-contributions';
+import { standardExportLinks } from './standard-links';
 import type { ProjectExportRunState } from './standard-plan';
 import type { ExportConfig, ExportDataOptions, ExportFileDefinition, SupportedExportResource } from './types';
 
@@ -121,7 +124,7 @@ async function renderFiles(
 
   if (format === 'standard-project-metadata') {
     const project = await api.getProject(run.project_id);
-    const { id, label, summary, capture_model_id, content } = project;
+    const { id, label, summary, capture_model_id, collection_id, content } = project;
     return [
       ExportFile.json(
         {
@@ -130,6 +133,7 @@ async function renderFiles(
           label,
           summary,
           capture_model_id,
+          collection_id,
           manifest_count: content?.manifests,
           canvas_count: content?.canvases,
         },
@@ -142,9 +146,18 @@ async function renderFiles(
     const { items: _items, ...manifest } = (await api.getManifestById(work.subject_id)).manifest;
     if (manifest.source === 'not-found') throw Object.assign(new Error('Manifest not found'), { status: 404 });
     const canvasOrder = await repository.canvasOrder(run.id, work.subject_id);
+    const links = run.request.projectSlug
+      ? standardExportLinks(gatewayHost, api.getSiteSlug(), run.request.projectSlug)
+      : undefined;
     return [
       ExportFile.json(
-        { ...manifest, source_id: manifest.source, canvas_order: canvasOrder },
+        {
+          ...manifest,
+          source_id: manifest.source,
+          canvas_order: canvasOrder,
+          madoc_url: links?.manifestUrl(work.subject_id),
+          iiif_url: links?.manifestIIIFUrl(work.subject_id),
+        },
         `manifests/${work.subject_id}/api.json`,
         true
       ),
@@ -401,6 +414,8 @@ export async function runProjectExport(task: ExportResourceTask & { id: string }
             const extra: StagedExportFile[] = [];
             const finished = new Date().toISOString();
             if (run.request.standard) {
+              const links = standardExportLinks(gatewayHost, siteApi.getSiteSlug(), projectSlug);
+              const project = await pool!.maybeOne(getProjectCollectionId({ projectId: run.project_id }, siteId));
               extra.push(
                 await stageExportFile(
                   run.id,
@@ -413,6 +428,11 @@ export async function runProjectExport(task: ExportResourceTask & { id: string }
                       run_id: run.id,
                       project_id: run.project_id,
                       project_slug: projectSlug,
+                      site_url: links?.siteUrl,
+                      project_url: links?.projectUrl,
+                      project_iiif_collection_url: project?.collection_id
+                        ? links?.collectionUrl(project.collection_id)
+                        : undefined,
                       consistency: 'observation-window',
                       scope: getScope(run),
                       publication: 'published',
