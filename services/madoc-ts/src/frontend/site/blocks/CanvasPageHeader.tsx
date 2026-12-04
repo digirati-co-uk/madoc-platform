@@ -37,9 +37,9 @@ export function CanvasPageHeader({ subRoute, title }: CanvasPageHeaderProps) {
   }
 
   return (
-    <div className="flex flex-col gap-x-3 sm:flex-row sm:items-center">
-      <div className="min-w-0 break-words sm:flex-1">
-        <div className="text-2xl">
+    <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="min-w-0 break-words sm:flex-[1_1_12rem]">
+        <div className="text-[24px]">
           {title && title === 'canvasTitle' ? (
             <LocaleString>{canvas ? canvas.label : { en: ['...'] }}</LocaleString>
           ) : title && title === 'both' ? (

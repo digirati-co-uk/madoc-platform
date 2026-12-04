@@ -28,18 +28,18 @@ export function ProjectStatisticsWithIcons() {
   ] as const;
 
   return (
-    <div className="grid w-full min-w-0 grid-cols-2 justify-center gap-3 py-4 sm:flex sm:flex-wrap sm:items-center sm:gap-8">
+    <div className="grid w-full min-w-0 max-w-full grid-cols-2 gap-3 self-center py-4 sm:flex sm:w-fit sm:items-center sm:gap-[2em] sm:p-[1em]">
       {stats.map(({ status, label, color, Icon }) => {
         const count = Math.max(0, project.statistics[status] || 0);
         return (
           <div
             key={status}
-            className="flex min-w-0 items-center justify-around gap-2 border border-[#999] bg-white p-2 text-center sm:gap-4 sm:p-4"
+            className="flex min-w-0 items-center justify-around gap-2 border border-[#999] bg-white p-2 text-center sm:gap-[1em] sm:p-[1em]"
             style={{ borderTop: `2px solid ${color}` }}
           >
-            <Icon aria-hidden="true" className="size-8 shrink-0 fill-[#999] sm:size-10" />
-            <div className="min-w-0 leading-8 [overflow-wrap:anywhere]">
-              <div className="text-2xl font-semibold leading-8">{count}</div>
+            <Icon aria-hidden="true" className="size-8 shrink-0 fill-[#999] sm:size-[40px]" />
+            <div className="min-w-0 leading-[2em] [overflow-wrap:anywhere]">
+              <div className="text-[1.5em] font-semibold">{count}</div>
               <div className="text-[0.9em] text-black">{label}</div>
               <div className="text-[0.9em] text-[#6B6B6B]">{total === 0 ? 0 : Math.round((count / total) * 100)}%</div>
             </div>
