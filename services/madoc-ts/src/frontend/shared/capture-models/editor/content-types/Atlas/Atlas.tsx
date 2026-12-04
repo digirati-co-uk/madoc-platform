@@ -2,6 +2,7 @@ import { ImageService } from '@iiif/presentation-3';
 import React, { useMemo } from 'react';
 import { webglSupport } from '../../../../utility/webgl-support';
 import { AnnotationStyleProvider, useAnnotationStyles } from '../../../AnnotationStyleContext';
+import { useTwoLevelInlineMode } from '../../../new/hooks/use-two-level-inline-mode';
 import { BaseContent, ContentOptions } from '../../../types/content-types';
 import { Revisions } from '../../stores/revisions/index';
 import { useAllSelectors, useCurrentSelector } from '../../stores/selectors/selector-hooks';
@@ -128,6 +129,7 @@ const Canvas: React.FC<{
 
 export const AtlasViewer: React.FC<AtlasViewerProps> = props => {
   const { isLoaded } = useExternalManifest(props.state.manifestId);
+  const showInlineFieldPreviews = useTwoLevelInlineMode();
   const currentSelector = useCurrentSelector('atlas', undefined);
   const [preferredTool] = usePolygonTool();
   const currentSelectorId = Revisions.useStoreState(s => s.selector.currentSelectorId);
@@ -146,7 +148,7 @@ export const AtlasViewer: React.FC<AtlasViewerProps> = props => {
     currentSelector: true,
     ...(props.options && props.options.selectorVisibility ? props.options.selectorVisibility : {}),
   };
-  const selectors = useAllSelectors('atlas', selectorVisibility);
+  const selectors = useAllSelectors('atlas', selectorVisibility, showInlineFieldPreviews);
 
   if (!isLoaded) {
     return null;
