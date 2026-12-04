@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Report selected manifest and canvas counts separately from whole-project totals in Standard exports.
 - Return a 404 and show a missing-collection message when an admin collection URL points to a manifest or missing collection.
 - Distinguish imported annotation page removal controls by source when pages share a title.
 - Set the HTML document language from the active display language.

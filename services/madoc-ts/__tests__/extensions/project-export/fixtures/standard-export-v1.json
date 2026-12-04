@@ -9,8 +9,10 @@
     "project_url": "https://madoc.example.org/s/demo/projects/drawing-example",
     "project_iiif_collection_url": "https://madoc.example.org/s/demo/madoc/api/collections/24/export/3.0",
     "scope": {
-      "type": "project",
-      "id": 4
+      "type": "manifest",
+      "id": 25,
+      "manifest_count": 1,
+      "canvas_count": 2
     },
     "publication": "published",
     "started_at": "2026-11-30T11:00:00Z",
@@ -27,6 +29,8 @@
   "project-metadata.json": {
     "id": 4,
     "collection_id": 24,
+    "manifest_count": 3,
+    "canvas_count": 100,
     "slug": "drawing-example",
     "label": {
       "en": [

@@ -204,6 +204,16 @@ export class ProjectExportRepository {
     `);
   }
 
+  async scopeInventory(id: string) {
+    return this.db.one<{ manifest_count: number; canvas_count: number }>(sql`
+      select
+        count(distinct subject_id) filter (where subject_type = 'manifest')::integer as manifest_count,
+        count(distinct subject_id) filter (where subject_type = 'canvas')::integer as canvas_count
+      from madoc_project_export_work
+      where run_id = ${id} and format_index = 0 and subject_type in ('manifest', 'canvas')
+    `);
+  }
+
   async success(
     run: string,
     work: number,
