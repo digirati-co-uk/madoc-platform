@@ -416,6 +416,7 @@ export async function runProjectExport(task: ExportResourceTask & { id: string }
             if (run.request.standard) {
               const links = standardExportLinks(gatewayHost, siteApi.getSiteSlug(), projectSlug);
               const project = await pool!.maybeOne(getProjectCollectionId({ projectId: run.project_id }, siteId));
+              const inventory = await repository.scopeInventory(run.id);
               extra.push(
                 await stageExportFile(
                   run.id,
@@ -434,7 +435,7 @@ export async function runProjectExport(task: ExportResourceTask & { id: string }
                         ? links?.collectionUrl(project.collection_id)
                         : undefined,
                       consistency: 'observation-window',
-                      scope: getScope(run),
+                      scope: { ...getScope(run), ...inventory },
                       publication: 'published',
                       started_at: started.toISOString(),
                       finished_at: finished,

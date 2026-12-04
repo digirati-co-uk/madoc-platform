@@ -9,7 +9,7 @@ IDs. IIIF source identifiers in the payload point to the original resources.
 | Path | Contents |
 | --- | --- |
 | `export-metadata.json` | Version, run scope, publication filter and coverage. |
-| `project-metadata.json` | Project `id`, `slug`, `collection_id`, `capture_model_id`, and available language maps in `label` and `summary`. |
+| `project-metadata.json` | Project `id`, `slug`, `collection_id`, `capture_model_id`, and available language maps in `label` and `summary`. `manifest_count` and `canvas_count` describe the whole project, including when the export is scoped. |
 | `manifests/<mid>/api.json` | Madoc manifest ID and original URI, available language maps, bibliographic metadata, rights and attribution. `madoc_url` opens the project viewer and `iiif_url` links to its Presentation 3 manifest. `canvas_order` lists the selected canvas IDs in manifest order. |
 | `manifests/<mid>/api/<cid>.json` | Madoc Canvas API object, with `source_id`, label, pixel width and height, and the available thumbnails, paintings and image services. Every selected canvas is included, even when it has no published model. |
 | `manifests/<mid>/models/<pid>/json/<cid>.json` | Simplified published capture-model data when a model is present. Consumers should allow optional values and repeated entries. |
@@ -43,7 +43,7 @@ The descriptor has these fields:
 | `project_id`, `project_slug` | Madoc project identity. |
 | `site_url`, `project_url` | Source Madoc site and project URLs. |
 | `project_iiif_collection_url` | Live Presentation 3 collection for the whole project. Use `scope` and the archive manifest files to identify resources included in a scoped export. |
-| `scope` | Object with `type` and `id`. A single manifest selection uses type `manifest`. An explicit set can include `manifest_ids` alongside the project type and ID. |
+| `scope` | Object with `type` and `id`. A single manifest selection uses type `manifest`. An explicit set can include `manifest_ids` alongside the project type and ID. The optional `manifest_count` and `canvas_count` are distinct Madoc IDs in the saved export selection, including canvases without annotations. These are expected totals, even when the archive is partial. |
 | `publication` | `published`. |
 | `started_at`, `finished_at` | ISO 8601 timestamps that describe the observation window. |
 | `status` | `complete` or `partial`. |
@@ -56,6 +56,13 @@ and a safe `message`. An archive with a partial descriptor can be downloaded
 for inspection and recovery. Foundry requires complete coverage before
 publishing derived tables. A repaired archive identifies its predecessor
 when a retry reuses staged output.
+
+For a complete archive, compare imported canvas IDs with the union of the
+manifest `canvas_order` lists and check for duplicate imported canvas IDs.
+Use the manifest ID and canvas ID together if the imported records represent
+manifest membership. For older ZIPs without the scoped totals, the same lists
+provide the expected canvas IDs. In a preview, show the scoped count beside
+the project total when they differ.
 
 The [contract fixture](../services/madoc-ts/__tests__/extensions/project-export/fixtures/standard-export-v1.json)
 maps relative ZIP paths to file contents. It includes bilingual metadata, two
