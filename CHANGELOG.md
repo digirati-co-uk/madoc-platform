@@ -27,6 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Return a 404 and show a missing-collection message when an admin collection URL points to a manifest or missing collection.
+- Distinguish imported annotation page removal controls by source when pages share a title.
+- Set the HTML document language from the active display language.
+- Prevent narrow-screen overflow in project statistics, project grids and canvas navigation.
+- Show image crops for nested box regions in the inline review panel.
 - Refresh the signed-in view when returning to a tab after signing in or out elsewhere.
 - Reject stale sessions for missing or inactive users on admin pages and allow signing in again.
 - Let editors remove or restore the breadcrumbs and visible title independently on custom pages. ([MAD-1591](https://digirati.atlassian.net/browse/MAD-1591), [MAD-1558](https://digirati.atlassian.net/browse/MAD-1558))
