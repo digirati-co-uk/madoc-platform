@@ -39,3 +39,31 @@ test('accepts a concurrent schema update after re-reading the collection', async
   await expect(new TypesenseClient().ensureSearchCollection('madoc_site_22')).resolves.toBeUndefined();
   expect(fetchMock).toHaveBeenCalledTimes(3);
 });
+
+const tagFacet = { name: 'facet_tags', type: 'string[]', facet: true, optional: true };
+
+test('declares configured facets before importing any project search documents', async () => {
+  process.env.TYPESENSE_API_KEY = 'test-key';
+  const fetchMock = jest
+    .spyOn(global, 'fetch')
+    .mockResolvedValueOnce(response({}, 404))
+    .mockResolvedValueOnce(response({}));
+
+  await new TypesenseClient().ensureProjectSearchCollection('index', ['facet_tags', 'facet_tags', '']);
+
+  const schema = JSON.parse(String(fetchMock.mock.calls[1][1]?.body));
+  expect(schema.fields.filter((field: { name: string }) => field.name.startsWith('facet_'))).toEqual([tagFacet]);
+});
+
+test('adds a missing configured facet to an existing project index without replacing it', async () => {
+  process.env.TYPESENSE_API_KEY = 'test-key';
+  const fetchMock = jest
+    .spyOn(global, 'fetch')
+    .mockResolvedValueOnce(response({ fields: [{ name: 'facet_.*' }, { name: 'facet_people' }] }))
+    .mockResolvedValueOnce(response({}));
+
+  await new TypesenseClient().ensureProjectSearchCollection('index', ['facet_tags', 'facet_people']);
+
+  expect(fetchMock.mock.calls[1][1]?.method).toBe('PATCH');
+  expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ fields: [tagFacet] });
+});

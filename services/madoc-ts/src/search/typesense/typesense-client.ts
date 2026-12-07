@@ -213,18 +213,11 @@ export class TypesenseClient {
     };
   }
 
-  private async ensureSearchCollectionSchemaCompatibility(
+  private async addMissingCollectionFields(
     name: string,
-    existing: Pick<TypesenseCollectionSchema, 'fields'>
+    existing: Pick<TypesenseCollectionSchema, 'fields'>,
+    requiredFields: TypesenseCollectionField[]
   ) {
-    const requiredFields: Array<TypesenseCollectionField> = [
-      { name: 'manifest_ids', type: 'string[]', facet: true, optional: true },
-      { name: 'project_facets', type: 'string[]', facet: true, optional: true },
-      { name: 'collection_ids', type: 'string[]', facet: true, optional: true },
-      { name: 'metadata_.*', type: 'string[]', facet: true, optional: true },
-      { name: 'capture_model_.*', type: 'string[]', optional: true },
-      { name: 'search_context', type: 'string[]', optional: true },
-    ];
     const getMissingFields = (collection: Pick<TypesenseCollectionSchema, 'fields'>) =>
       requiredFields.filter(
         requiredField => !collection.fields.some(field => field.name === requiredField.name)
@@ -275,7 +268,10 @@ export class TypesenseClient {
     };
   }
 
-  private getProjectSearchCollectionSchema(name: string): TypesenseCollectionSchema {
+  private getProjectSearchCollectionSchema(
+    name: string,
+    facetFields: TypesenseCollectionField[]
+  ): TypesenseCollectionSchema {
     return {
       name,
       default_sorting_field: 'sort_index',
@@ -295,7 +291,7 @@ export class TypesenseClient {
         { name: 'canvas_ids', type: 'string[]' },
         { name: 'thumbnail', type: 'string', optional: true },
         { name: 'region', type: 'string', optional: true },
-        { name: 'facet_.*', type: 'string[]', facet: true, optional: true },
+        ...facetFields,
         { name: 'sort_index', type: 'int32' },
       ],
     };
@@ -306,12 +302,20 @@ export class TypesenseClient {
       throw new Error('Missing TYPESENSE_API_KEY');
     }
 
+    const requiredFields: TypesenseCollectionField[] = [
+      { name: 'manifest_ids', type: 'string[]', facet: true, optional: true },
+      { name: 'project_facets', type: 'string[]', facet: true, optional: true },
+      { name: 'collection_ids', type: 'string[]', facet: true, optional: true },
+      { name: 'metadata_.*', type: 'string[]', facet: true, optional: true },
+      { name: 'capture_model_.*', type: 'string[]', optional: true },
+      { name: 'search_context', type: 'string[]', optional: true },
+    ];
     const existing = await this.request<TypesenseCollectionSchema>(`/collections/${encodeURIComponent(name)}`, {
       allow404: true,
     });
 
     if (existing) {
-      await this.ensureSearchCollectionSchemaCompatibility(name, existing);
+      await this.addMissingCollectionFields(name, existing, requiredFields);
       return;
     }
 
@@ -329,7 +333,7 @@ export class TypesenseClient {
       if (!created) {
         throw error;
       }
-      await this.ensureSearchCollectionSchemaCompatibility(name, created);
+      await this.addMissingCollectionFields(name, created, requiredFields);
     }
   }
 
@@ -352,17 +356,33 @@ export class TypesenseClient {
     });
   }
 
-  async ensureProjectSearchCollection(name: string) {
+  async ensureProjectSearchCollection(name: string, facets: string[]) {
     if (!this.apiKey) {
       throw new Error('Missing TYPESENSE_API_KEY');
     }
-    const existing = await this.request(`/collections/${encodeURIComponent(name)}`, { allow404: true });
-    if (!existing) {
+    const collectionPath = `/collections/${encodeURIComponent(name)}`;
+    const facetFields = [...new Set(facets.filter(Boolean))].map(name => ({
+      name,
+      type: 'string[]',
+      facet: true,
+      optional: true,
+    }));
+    const existing = await this.request<TypesenseCollectionSchema>(collectionPath, { allow404: true });
+    if (existing) {
+      await this.addMissingCollectionFields(name, existing, facetFields);
+      return;
+    }
+
+    try {
       await this.request('/collections', {
         method: 'POST',
         contentType: 'application/json',
-        body: JSON.stringify(this.getProjectSearchCollectionSchema(name)),
+        body: JSON.stringify(this.getProjectSearchCollectionSchema(name, facetFields)),
       });
+    } catch (error) {
+      const created = await this.request<TypesenseCollectionSchema>(collectionPath, { allow404: true });
+      if (!created) throw error;
+      await this.addMissingCollectionFields(name, created, facetFields);
     }
   }
 
