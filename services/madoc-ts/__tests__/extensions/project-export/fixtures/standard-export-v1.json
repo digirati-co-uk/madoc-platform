@@ -1,4 +1,37 @@
 {
+  "export-summary.json": {
+    "project": {
+      "id": 4,
+      "slug": "drawing-example",
+      "label": { "en": ["Drawing example"], "cy": ["Enghraifft lluniadu"] },
+      "summary": { "en": ["One volume"], "cy": ["Un gyfrol"] },
+      "capture_model_id": "template-4",
+      "manifest_count": 3,
+      "canvas_count": 100
+    },
+    "contributions": {
+      "values": 1,
+      "submissions": 1,
+      "canvases": 1,
+      "fields": [{ "key": "captions", "count": 1 }],
+      "samples": [{
+        "text": "A bridge",
+        "manifest_id": 25,
+        "canvas_id": 42,
+        "canvas_label": { "none": ["1"] },
+        "thumbnail": "https://example.org/iiif/image/42/full/100,/0/default.jpg"
+      }]
+    },
+    "manifests": [{
+      "id": 25,
+      "label": { "en": ["Volume"], "cy": ["Cyfrol"] },
+      "thumbnail": null,
+      "madoc_url": "https://madoc.example.org/s/demo/projects/drawing-example/manifests/25",
+      "iiif_url": "https://madoc.example.org/s/demo/madoc/api/projects/drawing-example/export/manifest/25/3.0",
+      "canvas_count": 2,
+      "contributed_canvases": 1
+    }]
+  },
   "export-metadata.json": {
     "format": "madoc-standard-export",
     "version": 1,
@@ -200,5 +233,5 @@
     "type": "AnnotationPage",
     "items": []
   },
-  "project-data/contributions.csv": "original_manifest_id,original_canvas_id,madoc_canvas_id,madoc_contribution_id,contribution_data,capture_model_number,status,doc_id,field_key,revises,canvas_width,canvas_height\nhttps://example.org/iiif/manifest/25,https://example.org/iiif/canvas/42,42,caption-42,A bridge,model-42,approved,document-42,captions,caption-older,1000,2000\n"
+  "project-data/contributions.csv": "original_manifest_id,original_canvas_id,madoc_manifest_id,madoc_canvas_id,madoc_contribution_id,contribution_data,capture_model_number,status,doc_id,field_key,revises,revision_id,canvas_width,canvas_height\nhttps://example.org/iiif/manifest/25,https://example.org/iiif/canvas/42,25,42,caption-42,A bridge,model-42,approved,document-42,captions,caption-older,revision-42,1000,2000\n"
 }

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added a Standard export preview index with manifest links, approved contribution counts and short samples.
 - Included source Madoc and IIIF links in Standard project exports, plus canvas dimensions for scaling contribution regions.
 - Added anonymous site analytics (NS-86)
 - Preserved additional IIIF manifest and canvas properties through import and export, and added storage and administration of embedded and remote annotation pages. ([MAD-1527](https://digirati.atlassian.net/browse/MAD-1527), [MAD-1528](https://digirati.atlassian.net/browse/MAD-1528))

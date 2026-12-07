@@ -36,6 +36,7 @@ import { ExportFile } from './server-export';
 import { writeStandardContributions } from './standard-contributions';
 import { standardExportLinks } from './standard-links';
 import type { ProjectExportRunState } from './standard-plan';
+import { buildStandardSummary, standardSummaryPath } from './standard-summary';
 import type { ExportConfig, ExportDataOptions, ExportFileDefinition, SupportedExportResource } from './types';
 
 const batchSize = 48;
@@ -387,6 +388,7 @@ export async function runProjectExport(task: ExportResourceTask & { id: string }
                       for (const [index, file] of files.entries()) {
                         const path = safeExportPath(file.path);
                         if (
+                          (run.request.standard && path === standardSummaryPath) ||
                           ['export-metadata.json', 'errors.jsonl', 'README-errors.txt', 'README.txt'].includes(path)
                         ) {
                           throw new Error('This path is reserved by the project export');
@@ -417,6 +419,8 @@ export async function runProjectExport(task: ExportResourceTask & { id: string }
               const links = standardExportLinks(gatewayHost, siteApi.getSiteSlug(), projectSlug);
               const project = await pool!.maybeOne(getProjectCollectionId({ projectId: run.project_id }, siteId));
               const inventory = await repository.scopeInventory(run.id);
+              const summary = await buildStandardSummary(repository, run.id, { id: run.project_id, slug: projectSlug });
+              extra.push(await stageExportFile(run.id, 0, 2, ExportFile.json(summary, standardSummaryPath, true)));
               extra.push(
                 await stageExportFile(
                   run.id,

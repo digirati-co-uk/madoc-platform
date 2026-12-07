@@ -269,6 +269,23 @@ export class ProjectExportRepository {
     `);
   }
 
+  async filePath(id: string, path: string) {
+    const file = await this.db.maybeOne<{ disk_path: string }>(sql`
+      select disk_path from madoc_project_export_file where run_id = ${id} and path = ${path}
+    `);
+    return file?.disk_path;
+  }
+
+  async manifestSummaryFiles(id: string, after: number, limit: number) {
+    return this.db.any<{ id: number; disk_path: string }>(sql`
+      select w.subject_id as id, f.disk_path
+      from madoc_project_export_work w join madoc_project_export_file f on f.work_id = w.id and f.run_id = w.run_id
+      where w.run_id = ${id} and w.subject_type = 'manifest' and w.format_index = 0 and w.subject_id > ${after}
+        and f.path = 'manifests/' || w.subject_id || '/api.json'
+      order by w.subject_id limit ${limit}
+    `);
+  }
+
   async missing(run: string, work: number, error: ExportWorkError) {
     await this.db.transaction(async db => {
       await db.query(sql`delete from madoc_project_export_file where run_id = ${run} and work_id = ${work}`);

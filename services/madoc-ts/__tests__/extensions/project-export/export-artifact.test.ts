@@ -23,6 +23,7 @@ describe('project export archive', () => {
     const destination = join(directory, 'export.zip');
     await fs.writeFile(source, '{"id":1}');
     async function* entries() {
+      yield { path: 'export-summary.json', disk_path: source };
       yield { path: 'manifests/1/api.json', disk_path: source };
       yield { path: 'project-metadata.json', disk_path: source };
     }
@@ -31,6 +32,7 @@ describe('project export archive', () => {
 
     const zip = new AdmZip(destination);
     expect(zip.getEntries().map(entry => entry.entryName)).toEqual([
+      'project-slug/export-summary.json',
       'project-slug/manifests/1/api.json',
       'project-slug/project-metadata.json',
     ]);
