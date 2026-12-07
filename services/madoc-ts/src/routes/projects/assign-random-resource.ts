@@ -22,7 +22,7 @@ export const assignRandomResource: RouteMiddleware<
   const projectId = context.params.id;
   const { collectionId, manifestId: requestManifestId, type, claim = true } = context.requestBody;
 
-  const userApi = api.asUser({ siteId, userId: id });
+  const userApi = api.asUser({ siteId, userId: id }, {}, true);
   context.disposableApis.push(userApi);
   const project = await userApi.getProject(projectId);
   const priorityRandom = project.config.priorityRandomness || false;
