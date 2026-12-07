@@ -47,3 +47,20 @@ test('keeps translations independent between simultaneous requests', async () =>
   expect(tDutch('Language')).toBe('Taal');
   expect(tEnglish('Language')).toBe('Language');
 });
+
+test('server render resolves capture strings from the current site bundle on each new request', async () => {
+  const label = 'Accession leaf reference';
+  let savedContent: Record<string, string> = {};
+  const loadCaptureModelLocale = jest.fn(async (language: string) => (language === 'nl' ? savedContent : {}));
+
+  const renderTranslation = async () => {
+    const [, instance] = await createBackend('nl', 170, 'en', loadCaptureModelLocale);
+    await instance.loadNamespaces('capture-models');
+    return instance.getFixedT(null, 'capture-models')(label);
+  };
+
+  expect(await renderTranslation()).toBe(label);
+  savedContent = { [label]: 'Aanwinstenbladverwijzing' };
+  expect(await renderTranslation()).toBe(savedContent[label]);
+  expect(loadCaptureModelLocale).toHaveBeenCalledWith('nl');
+});

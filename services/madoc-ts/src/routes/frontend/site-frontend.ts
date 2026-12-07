@@ -2,6 +2,7 @@ import fs from 'fs';
 import { sql } from 'slonik';
 import { getProject } from '../../database/queries/project-queries';
 import { render as renderSite } from '../../frontend/site/server';
+import { api } from '../../gateway/api.server';
 import { createBackend } from '../../middleware/i18n/i18next.server';
 import { resolveDisplayLocale } from '../../middleware/i18n/resolve-display-locale';
 import { GetSlotsOptions } from '../../types/get-slots';
@@ -37,7 +38,12 @@ export const siteFrontend: RouteMiddleware = async (context, next) => {
   context.staticPage = async token => {
     const renderController = new AbortController();
     context.res.once('close', () => renderController.abort());
-    const [, i18nInstance] = await createBackend(language, site.id, siteLocales.defaultLanguage || 'en');
+    const [, i18nInstance] = await createBackend(language, site.id, siteLocales.defaultLanguage || 'en', lng =>
+      api.asUserWithExtensions(async siteApi => (await siteApi.getLocale(lng, 'capture-models', false, true)).content, {
+        siteId: site.id,
+        userId: context.state.jwt?.user.id,
+      })
+    );
     const result = await renderSite({
       signal: renderController.signal,
       url: context.req.url || '',
