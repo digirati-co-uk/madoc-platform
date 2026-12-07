@@ -5,21 +5,37 @@ import { filterEmptyContent } from '../routes/admin/localisation';
 import { BackendModule, InitOptions, Services, ReadCallback } from 'i18next';
 import cache from 'memory-cache';
 
+export type CaptureModelLocaleLoader = (language: string) => Promise<Record<string, string>>;
+
+interface LanguageCacheOptions {
+  siteUrn?: string;
+  bucket?: string;
+  loadCaptureModelLocale?: CaptureModelLocaleLoader;
+}
+
 export class LanguageCache implements BackendModule {
   static type: string;
   readonly type = 'backend';
 
   services!: Services;
-  options!: any;
+  options!: LanguageCacheOptions;
   i18nextOptions!: InitOptions;
 
-  init(services: Services, backendOptions: any, i18nextOptions: InitOptions): void {
+  init(services: Services, backendOptions: LanguageCacheOptions, i18nextOptions: InitOptions): void {
     this.services = services;
     this.options = backendOptions;
     this.i18nextOptions = i18nextOptions;
   }
 
   read(language: string, namespace: string, callback: ReadCallback): void {
+    if (namespace === 'capture-models' && this.options.loadCaptureModelLocale) {
+      void this.options.loadCaptureModelLocale(language).then(
+        content => callback(null, content),
+        error => callback(error instanceof Error ? error : new Error(String(error)), false)
+      );
+      return;
+    }
+
     const siteUrn = this.options.siteUrn;
     const bucket = this.options.bucket || 'madoc-i18n';
     const cacheKey = `language-cache:${bucket}:${siteUrn}:${language}:${namespace}`;

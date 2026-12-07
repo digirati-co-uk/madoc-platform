@@ -1,5 +1,6 @@
 import React from 'react';
 import { InlineSelect } from '../../../../components/InlineSelect';
+import { useModelTranslation } from '../../../hooks/use-model-translation';
 import { BaseField, FieldComponent } from '../../../types/field-types';
 import { Dropdown, DropdownOption } from '../../atoms/Dropdown';
 
@@ -14,6 +15,8 @@ export interface DropdownFieldProps extends BaseField {
 }
 
 export const DropdownField: FieldComponent<DropdownFieldProps> = props => {
+  const { t: tModel } = useModelTranslation();
+
   if (props.inline) {
     return (
       <InlineSelect
@@ -30,7 +33,7 @@ export const DropdownField: FieldComponent<DropdownFieldProps> = props => {
       id={props.id}
       disabled={props.disabled}
       options={props.options || []}
-      placeholder={props.placeholder}
+      placeholder={props.placeholder ? tModel(props.placeholder) : undefined}
       value={props.value}
       isClearable={props.clearable}
       onChange={v => {

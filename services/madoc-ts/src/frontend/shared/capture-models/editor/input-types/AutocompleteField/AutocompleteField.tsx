@@ -3,6 +3,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Select } from '../../../../form/FunctionalSelect';
 import { LocaleString } from '../../../../components/LocaleString';
 import { useOptionalApi } from '../../../../hooks/use-api';
+import { useModelTranslation } from '../../../hooks/use-model-translation';
 import { BaseField, FieldComponent } from '../../../types/field-types';
 import { ErrorMessage } from '../../atoms/Message';
 import { Tag } from '../../atoms/Tag';
@@ -57,6 +58,7 @@ function renderOptionLabel(option: CompletionItem) {
 
 export const AutocompleteField: FieldComponent<AutocompleteFieldProps> = props => {
   const { t } = useTranslation();
+  const { t: tModel } = useModelTranslation();
   const [options, setOptions] = useState<CompletionItem[]>(
     props.value ? [typeof props.value === 'string' ? { uri: props.value, label: 'unknown' } : props.value] : []
   );
@@ -145,9 +147,7 @@ export const AutocompleteField: FieldComponent<AutocompleteFieldProps> = props =
             primary: '#005cc5',
           },
           control: {
-            boxShadow: '0 0 0 0',
             focusedBorderColor: '#005cc5',
-            selectedBgColor: '#005cc5',
             backgroundColor: '#fff',
           },
         }}
@@ -155,13 +155,12 @@ export const AutocompleteField: FieldComponent<AutocompleteFieldProps> = props =
         isInvalid={!!error}
         inputId={props.id}
         initialValue={props.value}
-        placeholder={props.placeholder ? t(props.placeholder) : t('Select option...')}
+        placeholder={props.placeholder ? tModel(props.placeholder) : t('Select option...')}
         options={options}
         isLoading={isLoading}
         isClearable={props.clearable}
         onOptionChange={onOptionChange}
         noOptionsMsg={t('No options')}
-        filterMatchFrom="any"
         onInputChange={onInputChange}
         onSearchChange={onSearchChange}
         getOptionValue={(option: any) => option.uri}

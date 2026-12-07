@@ -18,7 +18,16 @@ export const getLocale: RouteMiddleware<{ lng: string; ns: string }> = async con
     return;
   }
 
-  if (context.params.ns === 'madoc' || context.params.ns === 'capture-models') {
+  if (context.params.ns === 'capture-models') {
+    const locale = await context.state.siteApi.getLocale(context.params.lng, 'capture-models', false, true);
+    // An admin can save translations on any worker. Read the shared source on every request.
+    context.set('Cache-Control', 'no-store');
+    context.response.body = { ...locale.content };
+    context.response.status = 200;
+    return;
+  }
+
+  if (context.params.ns === 'madoc') {
     const { site, siteApi } = context.state;
     const locale = await cachePromiseSWR(
       `site-locale:${site.id}:${context.params.lng}:${context.params.ns}`,
