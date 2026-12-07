@@ -46,7 +46,8 @@ export function useLoadedCaptureModel(modelId?: string, initialModel?: CaptureMo
       staleTime: 1000 * 60 * 5,
       refetchOnMount: false,
       refetchOnWindowFocus: false,
-      keepPreviousData: true,
+      // A previous query can belong to another canvas. Its model must never enable editing here.
+      keepPreviousData: false,
     }
   );
 
