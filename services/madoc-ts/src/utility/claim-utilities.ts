@@ -33,7 +33,9 @@ export function canUpdateCanvasContributionInReview(
 }
 
 export function canUserClaimResource(options: {
-  task: CrowdsourcingCanvasTask | CrowdsourcingManifestTask | CrowdsourcingCollectionTask;
+  task: Partial<
+    Pick<CrowdsourcingCanvasTask | CrowdsourcingManifestTask | CrowdsourcingCollectionTask, 'state' | 'subtasks'>
+  >;
   manifestClaim?: CrowdsourcingTask | boolean;
   config: ProjectFull['config'];
   userId: number;
