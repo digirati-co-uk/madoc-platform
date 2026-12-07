@@ -1,7 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { ExportConfig, SupportedExportResource } from '../../../../../extensions/project-export/types';
-import { resetManifestCsvProjectConfiguration } from '../../../../../extensions/project-export/export-configs/manifest/manifest-csv-contributions-export';
+import {
+  manifestCsvContributionsExport,
+  resetManifestCsvProjectConfiguration,
+} from '../../../../../extensions/project-export/export-configs/manifest/manifest-csv-contributions-export';
 import { EditShorthandCaptureModel } from '../../../../shared/capture-models/EditorShorthandCaptureModel';
 import { EditorSlots } from '../../../../shared/capture-models/new/components/EditorSlots';
 import { FilePreview } from '../../../../shared/components/FilePreview';
@@ -25,6 +28,7 @@ export function ManifestExport() {
   const canvasOptions = useProjectExports('canvas');
   const [config, setConfig] = useState<any>();
   const [selectedType, setSelected] = useState<string>('');
+  const isContributionsCsv = selectedType === manifestCsvContributionsExport.type;
   const subjects: SupportedExportResource[] = data?.manifest.items.map(r => ({ id: r.id, type: 'canvas' })) || [];
   const [expectedCanvasFiles, selectedCanvas] = useExportResources(selectedType, {
     subjects,
@@ -85,15 +89,12 @@ export function ManifestExport() {
       {selected && selected.configuration && editorConfig ? (
         <EditShorthandCaptureModel
           key={`${selectedType}-${typeof config?.project_id === 'string' ? config.project_id : config?.project_id?.uri || ''}`}
-          slotConfig={{}}
+          // Update reads the current revision and can follow a field selection immediately.
+          immediateFieldUpdates={isContributionsCsv}
           data={config || selected?.configuration?.defaultValues}
           template={editorConfig.editor}
           onSave={newData =>
-            setConfig(
-              selectedType === 'manifest-csv-contributions-export'
-                ? resetManifestCsvProjectConfiguration(config, newData)
-                : newData
-            )
+            setConfig(isContributionsCsv ? resetManifestCsvProjectConfiguration(config, newData) : newData)
           }
           saveLabel="Update"
           // fullDocument={!!document}

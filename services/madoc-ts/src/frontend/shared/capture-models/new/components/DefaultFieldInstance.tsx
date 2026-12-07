@@ -20,7 +20,7 @@ export function DefaultFieldInstance({ field, property, path, hideHeader }: Defa
   const helper = useSelectorHelper();
   const [isHighlighted, setIsHighlighted] = useState(false);
   const Slots = useSlotContext();
-  const { immutableFields = [], allowEditing } = Slots.configuration;
+  const { immutableFields = [], allowEditing, immediateFieldUpdates } = Slots.configuration;
   const twoLevelInlineMode = useTwoLevelInlineMode();
   const immutable = immutableFields.indexOf(property) !== -1;
   const [selector, { isBlockingForm }] = useResolvedSelector(field);
@@ -80,6 +80,7 @@ export function DefaultFieldInstance({ field, property, path, hideHeader }: Defa
         field={field}
         property={property}
         path={path}
+        immediateFieldUpdates={immediateFieldUpdates}
         hideHeader={hideHeader && !selector}
       />
     </FieldSet>

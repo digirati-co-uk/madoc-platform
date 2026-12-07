@@ -5,13 +5,23 @@ import { FieldWrapper } from '../components/FieldWrapper/FieldWrapper';
 import { Revisions } from '../stores/revisions';
 import { useFieldSelector } from '../stores/selectors/selector-hooks';
 
-export const FieldInstance: React.FC<{
+interface FieldInstanceProps {
   field: BaseField;
   property: string;
   path: Array<[string, string]>;
   hideHeader?: boolean;
   disabled?: boolean;
-}> = ({ field, property, path, hideHeader, disabled }) => {
+  immediateFieldUpdates?: boolean;
+}
+
+export function FieldInstance({
+  field,
+  property,
+  path,
+  hideHeader,
+  disabled,
+  immediateFieldUpdates,
+}: FieldInstanceProps) {
   const updateFieldValue = Revisions.useStoreActions(a => a.updateFieldValue);
   const updateSelectorValue = Revisions.useStoreActions(a => a.updateSelector);
   const chooseSelector = Revisions.useStoreActions(a => a.chooseSelector);
@@ -21,9 +31,10 @@ export const FieldInstance: React.FC<{
 
   const selector = useFieldSelector(field);
 
-  const [updateValue] = useDebouncedCallback(newValue => {
-    updateFieldValue({ value: newValue, path: [...path, [property, field.id]] });
-  }, 100);
+  const updateValue = (value: BaseField['value']) => {
+    updateFieldValue({ value, path: [...path, [property, field.id]] });
+  };
+  const [updateValueDebounced] = useDebouncedCallback(updateValue, 100);
 
   const updateSelector = useCallback(
     (state: any) => {
@@ -40,7 +51,7 @@ export const FieldInstance: React.FC<{
       field={field}
       disabled={disabled}
       selector={selector}
-      onUpdateValue={updateValue}
+      onUpdateValue={immediateFieldUpdates ? updateValue : updateValueDebounced}
       onUpdateSelector={updateSelector}
       chooseSelector={chooseSelector}
       clearSelector={clearSelector as any}
@@ -48,4 +59,4 @@ export const FieldInstance: React.FC<{
       selectorPreview={selector ? previewData[selector.id] : undefined}
     />
   );
-};
+}

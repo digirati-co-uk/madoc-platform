@@ -24,6 +24,7 @@ export interface EditorShorthandCaptureModelProps {
   saveLabel?: string;
   previewLabel?: string;
   immutableFields?: string[];
+  immediateFieldUpdates?: boolean;
   onSave?: (revision: any) => Promise<void> | void;
   onPreview?: (revision: any) => Promise<void> | void;
   onChange?: (revision: RevisionRequest | null) => void;
@@ -51,6 +52,7 @@ export const EditShorthandCaptureModel = forwardRef(
       previewLabel = 'Preview',
       fullDocument,
       immutableFields,
+      immediateFieldUpdates,
       structure,
       enableSearch,
       searchLabel,
@@ -122,6 +124,7 @@ export const EditShorthandCaptureModel = forwardRef(
         editor: {
           allowEditing: true,
           immutableFields,
+          immediateFieldUpdates,
           ...(overrides.editor || {}),
         },
         components: {
@@ -130,7 +133,7 @@ export const EditShorthandCaptureModel = forwardRef(
         },
         ...overrides,
       };
-    }, [_slotConfig, immutableFields]);
+    }, [_slotConfig, immutableFields, immediateFieldUpdates]);
 
     return rev ? (
       <RevisionProviderWithFeatures

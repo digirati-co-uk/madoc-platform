@@ -92,6 +92,7 @@ export type ProfileConfig = Partial<Omit<EditorRenderingConfig, 'configuration'>
 
 export type EditorConfig = {
   allowEditing: boolean;
+  immediateFieldUpdates?: boolean;
   immutableFields: string[];
   selectEntityWhenCreating: boolean;
   selectFieldWhenCreating: boolean;
