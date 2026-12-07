@@ -5,7 +5,10 @@ import {
   getProjectCaptureModelsForSearchExport,
   getProjectSearchIIIFResources,
 } from '../../database/queries/search-index-export';
-import { getProjectSearchIndexEntityOptions } from '../../frontend/shared/capture-models/helpers/project-search-index-options';
+import {
+  getProjectSearchFacetFieldName,
+  getProjectSearchIndexEntityOptions,
+} from '../../frontend/shared/capture-models/helpers/project-search-index-options';
 import { api } from '../../gateway/api.server';
 import { createTask as createSearchIndexTask } from '../../gateway/tasks/search-index-task';
 import {
@@ -195,7 +198,10 @@ export const indexProjectSearchIndex: RouteMiddleware<{ id: string; indexId: str
   const collection = getTypesenseProjectSearchCollectionName(siteId, project.id, definition.id);
   const typesense = new TypesenseClient();
   await typesense.deleteCollection(collection, { allow404: true });
-  await typesense.ensureProjectSearchCollection(collection);
+  await typesense.ensureProjectSearchCollection(
+    collection,
+    definition.facets.map(facet => getProjectSearchFacetFieldName(facet.path))
+  );
   if (result.documents.length) {
     await typesense.upsertDocumentsStream(collection, result.documents);
   }

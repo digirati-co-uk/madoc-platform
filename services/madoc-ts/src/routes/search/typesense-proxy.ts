@@ -5,6 +5,7 @@ import {
   type TypesenseAvailability,
   TypesenseClient,
 } from '../../search/typesense/typesense-client';
+import { getProjectSearchFacetFieldName } from '../../frontend/shared/capture-models/helpers/project-search-index-options';
 import { getProjectSearchIndexConfiguration } from '../../search/project-search-index-configuration';
 import { api } from '../../gateway/api.server';
 import type { RouteMiddleware } from '../../types/route-middleware';
@@ -227,6 +228,7 @@ async function getProjectTypesenseContext(context: any) {
   if (!definition) throw new NotFound('Search index not found');
   return {
     collection: getTypesenseProjectSearchCollectionName(site.id, project.id, definition.id),
+    facets: definition.facets.map(facet => getProjectSearchFacetFieldName(facet.path)),
     availability: await isTypesenseAvailable(),
   };
 }
@@ -237,7 +239,7 @@ export const typesenseProjectProxyStatus: RouteMiddleware = async context => {
 };
 
 export const typesenseProjectProxySearch: RouteMiddleware = async context => {
-  const { collection, availability } = await getProjectTypesenseContext(context);
+  const { collection, availability, facets } = await getProjectTypesenseContext(context);
   if (!availability.available) {
     unavailableResponse({ context, availability, collection });
     return;
@@ -246,12 +248,12 @@ export const typesenseProjectProxySearch: RouteMiddleware = async context => {
   const params = sanitizeSearchParams(input);
   params.query_by = 'resource_label,search_text';
   const typesense = new TypesenseClient();
-  await typesense.ensureProjectSearchCollection(collection);
+  await typesense.ensureProjectSearchCollection(collection, facets);
   context.response.body = await typesense.searchRaw(collection, params);
 };
 
 export const typesenseProjectProxyMultiSearch: RouteMiddleware = async context => {
-  const { collection, availability } = await getProjectTypesenseContext(context);
+  const { collection, availability, facets } = await getProjectTypesenseContext(context);
   if (!availability.available) {
     unavailableResponse({ context, availability, collection });
     return;
@@ -264,7 +266,7 @@ export const typesenseProjectProxyMultiSearch: RouteMiddleware = async context =
     return;
   }
   const typesense = new TypesenseClient();
-  await typesense.ensureProjectSearchCollection(collection);
+  await typesense.ensureProjectSearchCollection(collection, facets);
   context.response.body = await typesense.multiSearch({
     searches: searches.map(search => ({
       ...sanitizeSearchParams(search || {}),
