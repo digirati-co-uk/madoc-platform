@@ -23,7 +23,7 @@ export const GoToRandomCanvas: React.FC<{
   const { showCaptureModelOnManifest } = useProjectShadowConfiguration();
   const [getRandomCanvas, getRandomCanvasStatus] = useGetRandomCanvas();
   const user = useUser();
-  const [error, setError] = useState(false);
+  const [exhausted, setExhausted] = useState(false);
 
   if (!projectId || !user || showCaptureModelOnManifest) {
     return null;
@@ -33,26 +33,30 @@ export const GoToRandomCanvas: React.FC<{
     <Button
       $primary={$primary}
       $large={$large}
-      disabled={error || getRandomCanvasStatus.isLoading}
+      disabled={exhausted || getRandomCanvasStatus.isLoading}
       onClick={() => {
-        getRandomCanvas().then(resp => {
-          if (resp && resp.manifest && resp.canvas) {
-            navigate(
-              createLink({
-                manifestId: resp.manifest,
-                canvasId: resp.canvas.id,
-                subRoute: navigateToModel ? 'model' : undefined,
-              })
-            );
-          } else {
-            setError(true);
-          }
+        void getRandomCanvas(undefined, {
+          onSuccess: resp => {
+            if (resp?.manifest && resp.canvas) {
+              navigate(
+                createLink({
+                  manifestId: resp.manifest,
+                  canvasId: resp.canvas.id,
+                  subRoute: navigateToModel ? 'model' : undefined,
+                })
+              );
+            } else {
+              setExhausted(true);
+            }
+          },
         });
       }}
     >
       {getRandomCanvasStatus.isLoading ? (
         t('Finding canvas...')
-      ) : error ? (
+      ) : getRandomCanvasStatus.isError ? (
+        t('Could not find a canvas. Try again.')
+      ) : exhausted ? (
         t('No available canvases')
       ) : label ? (
         <LocaleString>{label}</LocaleString>

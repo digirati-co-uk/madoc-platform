@@ -5,6 +5,9 @@ import { NotFound } from '../../utility/errors/not-found';
 import { parseUrn } from '../../utility/parse-urn';
 import { userWithScope } from '../../utility/user-with-scope';
 import { RequestError } from '../../utility/errors/request-error';
+import { ApiError } from '../../utility/errors/api-error';
+import type { CrowdsourcingCanvasTask } from '../../gateway/tasks/crowdsourcing-canvas-task';
+import { canUserClaimResource, findUserManifestTask } from '../../utility/claim-utilities';
 
 export const assignRandomResource: RouteMiddleware<
   { id: string },
@@ -19,7 +22,8 @@ export const assignRandomResource: RouteMiddleware<
   const projectId = context.params.id;
   const { collectionId, manifestId: requestManifestId, type, claim = true } = context.requestBody;
 
-  const userApi = api.asUser({ siteId, userId: id });
+  const userApi = api.asUser({ siteId, userId: id }, {}, true);
+  context.disposableApis.push(userApi);
   const project = await userApi.getProject(projectId);
   const priorityRandom = project.config.priorityRandomness || false;
   const randomCanvas = project.config.randomCanvas || false;
@@ -52,7 +56,7 @@ export const assignRandomResource: RouteMiddleware<
           // Invalid task.
           return undefined;
         }
-        if (parsed.type.toLowerCase() === 'manifest' && (task.status === 3 || task.status === 2)) {
+        if (parsed.type === 'manifest' && (task.status === 3 || (!requestManifestId && task.status === 2))) {
           return parsed.id;
         }
         return undefined;
@@ -63,7 +67,7 @@ export const assignRandomResource: RouteMiddleware<
     const projectStructure = await userApi.getCollectionStructure(project.collection_id);
 
     if (collectionId) {
-      const found = projectStructure.items.find(item => item.id === Number(collectionId));
+      const found = projectStructure.items.find(item => item.type === 'collection' && item.id === Number(collectionId));
       if (!found) {
         throw new RequestError('Collection is not in project');
       }
@@ -75,7 +79,11 @@ export const assignRandomResource: RouteMiddleware<
 
     // Valid manifests.
     return collectionStructure.items.filter(item => {
-      return item.type === 'manifest' && completedManifests.indexOf(item.id) === -1;
+      return (
+        item.type === 'manifest' &&
+        (!requestManifestId || item.id === Number(requestManifestId)) &&
+        !completedManifests.includes(item.id)
+      );
     });
   }
 
@@ -90,11 +98,7 @@ export const assignRandomResource: RouteMiddleware<
 
   let manifests = await getAvailableManifests();
 
-  async function getAvailableCanvases(manifestId?: number) {
-    if (!manifestId) {
-      return [];
-    }
-
+  async function getAvailableCanvases(manifestId: number) {
     // Get manifest task
     // Get all canvases tasks under it.
     const manifestTask = await userApi.getTasks(0, {
@@ -133,9 +137,10 @@ export const assignRandomResource: RouteMiddleware<
       }
     }
 
-    return structures.items.filter(item => {
+    const canvases = structures.items.filter(item => {
       return withoutCanvasId.indexOf(`urn:madoc:canvas:${item.id}`) === -1;
     });
+    return { canvases, manifestTaskId };
   }
 
   while (manifests.length) {
@@ -165,19 +170,16 @@ export const assignRandomResource: RouteMiddleware<
       throw new RequestError('Not enabled');
     }
 
-    let availableCanvases = await getAvailableCanvases(manifestId);
+    const { canvases, manifestTaskId } = await getAvailableCanvases(manifestId);
+    let availableCanvases = canvases;
 
-    if (availableCanvases.length === 0) {
-      if (requestManifestId) {
-        context.response.body = { manifest: manifestId, claim: null, remainingTasks: 0 };
-        return;
-      }
-      // Skip this manifest.
-      manifests = manifests.filter(m => m.id !== manifestId);
-      continue;
-    }
-
-    const siteApi = api.asUser({ userId: id, siteId });
+    const preparing = scope.includes('site.admin') && project.status === 4;
+    const manifestClaim = project.config.claimGranularity === 'manifest';
+    const manifestTask =
+      availableCanvases.length && manifestTaskId && !claim && !preparing
+        ? await userApi.getTaskById(manifestTaskId, true, undefined, undefined, undefined, true, true)
+        : undefined;
+    const hasReservation = manifestClaim && !!findUserManifestTask(manifestId, id, manifestTask);
 
     let canvas = null;
 
@@ -186,28 +188,65 @@ export const assignRandomResource: RouteMiddleware<
       const key = randomCanvas ? Math.floor(toChooseFrom.length * Math.random()) : 0;
       const possibleCanvas = toChooseFrom[key];
 
-      if (possibleCanvas) {
+      const claimTarget = {
+        collectionId: collectionId ? Number(collectionId) : undefined,
+        manifestId,
+        canvasId: possibleCanvas.id,
+      };
+
+      if (claim) {
         try {
-          await siteApi.prepareResourceClaim(project.id, {
-            collectionId: collectionId ? Number(collectionId) : undefined,
-            manifestId: manifestId ? Number(manifestId) : undefined,
-            canvasId: possibleCanvas.id,
-          });
+          await userApi.prepareResourceClaim(project.id, claimTarget);
           canvas = possibleCanvas;
           break;
-        } catch (e) {
-          // ignore..
+        } catch (error) {
+          if (!(error instanceof ApiError) || error.response?.status !== 400) throw error;
+          if (
+            !error.message.startsWith('Maximum number of contributors reached') &&
+            !error.message.startsWith('Cannot update task in review')
+          ) {
+            throw error;
+          }
+        }
+      } else {
+        const existingTask = manifestTask?.subtasks?.find(
+          task => task.type === 'crowdsourcing-canvas-task' && task.subject === `urn:madoc:canvas:${possibleCanvas.id}`
+        );
+        const task = existingTask
+          ? await userApi.getTaskById<CrowdsourcingCanvasTask>(
+              existingTask.id,
+              true,
+              undefined,
+              undefined,
+              undefined,
+              true,
+              true
+            )
+          : {};
+        if (
+          preparing ||
+          canUserClaimResource({
+            config: project.config,
+            task,
+            userId: id,
+            manifestClaim,
+            ignoreCapacity: hasReservation,
+          })
+        ) {
+          canvas = possibleCanvas;
+          break;
         }
       }
-      availableCanvases = availableCanvases.filter(e => e.id !== possibleCanvas?.id);
+      availableCanvases = availableCanvases.filter(e => e.id !== possibleCanvas.id);
     }
 
     if (!canvas) {
-      throw new Error();
+      manifests = manifests.filter(m => m.id !== manifestId);
+      continue;
     }
 
     const resourceClaim = claim
-      ? await siteApi.createResourceClaim(project.id, {
+      ? await userApi.createResourceClaim(project.id, {
           collectionId: collectionId ? Number(collectionId) : undefined,
           manifestId: manifestId ? Number(manifestId) : undefined,
           canvasId: canvas.id,
@@ -222,4 +261,5 @@ export const assignRandomResource: RouteMiddleware<
     };
     return;
   }
+  context.response.body = { remainingTasks: 0, claim: null };
 };

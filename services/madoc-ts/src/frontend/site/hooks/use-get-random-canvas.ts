@@ -7,15 +7,11 @@ export function useGetRandomCanvas() {
   const api = useApi();
   const [getRandomCanvas, randomCanvas] = useMutation(async () => {
     if (projectId) {
-      try {
-        return await api.randomlyAssignedCanvas(projectId, {
-          manifestId,
-          collectionId,
-          claim: false,
-        });
-      } catch (err) {
-        return undefined;
-      }
+      return api.randomlyAssignedCanvas(projectId, {
+        manifestId,
+        collectionId,
+        claim: false,
+      });
     }
   });
 
