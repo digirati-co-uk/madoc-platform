@@ -118,6 +118,35 @@ export const syncManifestTaskStatus = async (task: CrowdsourcingManifestTask, ap
   }
 };
 
+async function completeParentCollections(parentId: string | undefined, api: ApiClient) {
+  while (parentId) {
+    const parent = await api.getTaskById(parentId, true, undefined, undefined, undefined, true);
+    const subject = parent.subject ? parseUrn(parent.subject) : undefined;
+    if (subject?.type !== 'collection' || !parent.subtasks) return;
+
+    if (parent.status !== 3) {
+      const { items } = await api.getCollectionStructure(subject.id);
+      const completed = new Set(
+        parent.subtasks
+          .filter(task => task.status === 3)
+          .map(task => `${task.type}:${task.subject}`)
+      );
+      if (
+        !items.every(
+          item =>
+            (item.type === 'manifest' || item.type === 'collection') &&
+            completed.has(`crowdsourcing-${item.type}-task:urn:madoc:${item.type}:${item.id}`)
+        )
+      ) {
+        return;
+      }
+
+      await api.updateTask(parent.id, { status: 3, status_text: 'Complete' });
+    }
+    parentId = parent.parent_task;
+  }
+}
+
 export const jobHandler = async (name: string, taskId: string, api: ApiClient, data: any) => {
   switch (name) {
     case 'subtask_created': {
@@ -177,41 +206,7 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient, d
         // no-op.
       }
 
-      if (!task.parent_task) return;
-
-      const parent = await api.getTaskById(task.parent_task, true, undefined, undefined, undefined, true);
-      if (!parent.subject || !parent.subtasks) return;
-
-      const parsedUrn = parseUrn(parent.subject);
-      if (!parsedUrn || parsedUrn.type !== 'collection') return;
-
-      // Structure of the target.
-      const collectionStructure = await api.getCollectionStructure(parsedUrn.id);
-      const totalItems = collectionStructure.items.length;
-
-      if (parent.subtasks.length < totalItems) return; // Early return.
-
-      const subtaskTargets = parent.subtasks
-        .filter(
-          t =>
-            t.status === 3 && (t.type === 'crowdsourcing-manifest-task' || t.type === 'crowdsourcing-collection-task')
-        )
-        .map(t => t.subject);
-
-      for (const member of collectionStructure.items) {
-        if (
-          subtaskTargets.indexOf(`urn:madoc:manifest:${member.id}`) === -1 ||
-          subtaskTargets.indexOf(`urn:madoc:collection:${member.id}`) === -1
-        ) {
-          return;
-        }
-      }
-
-      // If we get here, the parent task is complete.
-      await api.updateTask(parent.id, {
-        status: 3,
-        status_text: 'Complete',
-      });
+      await completeParentCollections(task.parent_task, api);
 
       break;
     }
