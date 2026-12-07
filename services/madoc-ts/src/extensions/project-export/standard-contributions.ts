@@ -1,4 +1,4 @@
-import { createWriteStream } from 'fs';
+import { createWriteStream, promises as fs } from 'fs';
 import { join } from 'path';
 import { Readable } from 'stream';
 import { pipeline } from 'stream/promises';
@@ -9,6 +9,12 @@ import type { BaseField } from '../../frontend/shared/capture-models/types/field
 import type { ExportWork, ProjectExportRun } from '../../repository/project-export-repository';
 import { getCanvasImage, imageRegionColumns } from '../../utility/iiif-image-region';
 import { exportDirectory, writeCandidate } from './export-artifact';
+import {
+  accumulateStandardContributions,
+  type ContributionSummaryRow,
+  contributionSummaryPath,
+  standardContributionsPath,
+} from './standard-summary';
 
 interface ContributionModel {
   id: string;
@@ -59,7 +65,7 @@ function* documentRows(
   image: ReturnType<typeof getCanvasImage>,
   parentPath: string[] = [],
   parentSelector?: BaseField['selector']
-): Generator<Record<string, unknown>> {
+): Generator<ContributionSummaryRow & Record<string, unknown>> {
   if (!document.properties || typeof document.properties !== 'object') return;
   const documentSelector = document.selector?.state ? document.selector : parentSelector;
   for (const [key, children] of Object.entries(document.properties)) {
@@ -180,12 +186,19 @@ export async function writeStandardContributions(
   work: ExportWork
 ) {
   const diskPath = join(run.id, 'work', String(Math.floor(work.id / 1000)), `${work.id}-0`);
-  await writeCandidate(join(exportDirectory, diskPath), candidate =>
-    pipeline(
-      Readable.from(contributionRows(db, run)),
-      stringify({ header: true, columns }),
-      createWriteStream(candidate)
-    )
+  const destination = join(exportDirectory, diskPath);
+  const accumulator = accumulateStandardContributions();
+  async function* summarizeRows() {
+    for await (const row of contributionRows(db, run)) {
+      accumulator.add(row);
+      yield row;
+    }
+  }
+  await writeCandidate(destination, candidate =>
+    pipeline(Readable.from(summarizeRows()), stringify({ header: true, columns }), createWriteStream(candidate))
   );
-  return { path: 'project-data/contributions.csv', disk_path: diskPath };
+  await writeCandidate(contributionSummaryPath(destination), candidate =>
+    fs.writeFile(candidate, JSON.stringify(accumulator.summary()))
+  );
+  return { path: standardContributionsPath, disk_path: diskPath };
 }

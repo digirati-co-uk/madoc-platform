@@ -8,6 +8,7 @@ IDs. IIIF source identifiers in the payload point to the original resources.
 
 | Path | Contents |
 | --- | --- |
+| `export-summary.json` | Optional preview index for v1 consumers. The entry is written first in new archives. |
 | `export-metadata.json` | Version, run scope, publication filter and coverage. |
 | `project-metadata.json` | Project `id`, `slug`, `collection_id`, `capture_model_id`, and available language maps in `label` and `summary`. `manifest_count` and `canvas_count` describe the whole project, including when the export is scoped. |
 | `manifests/<mid>/api.json` | Madoc manifest ID and original URI, available language maps, bibliographic metadata, rights and attribution. `madoc_url` opens the project viewer and `iiif_url` links to its Presentation 3 manifest. `canvas_order` lists the selected canvas IDs in manifest order. |
@@ -27,6 +28,24 @@ multiple languages. Source image and authority links can be used by viewers
 after ingestion. Deriving records from the ZIP requires no source requests.
 Contribution CSVs include `canvas_width` and `canvas_height` in pixels when
 known, so consumers can scale region geometry without looking up each canvas.
+
+The preview index contains `project` (identity, translated `label` and `summary`, and
+whole-project `manifest_count` and `canvas_count` when available), `manifests`, and
+`contributions`. The manifest array contains one item per successfully exported
+manifest descriptor, ordered by Madoc ID. Each item has `id`, `label`, `thumbnail`,
+`madoc_url`, `iiif_url`, `canvas_count` for the selected canvas order, and
+`contributed_canvases` for the number of its canvases represented in the CSV.
+The latter is `null` when contribution statistics are unavailable. Check the
+descriptor’s `status` and `scope` for expected coverage in partial archives.
+
+`contributions` is `null` when the approved contributions CSV is absent. Otherwise
+`values`, `submissions`, and `canvases` count its rows, distinct contributing
+revisions, and distinct canvas IDs. `fields` lists the six most frequent field
+keys with their counts. `samples` holds up to three short plain-text excerpts on
+distinct canvases, each with `text`, `manifest_id`, `canvas_id`, `canvas_label`
+and `thumbnail` when available. The summary includes no contributor identity.
+An empty CSV has zero counts and no samples. Older v1 archives can omit the
+preview index and still use the descriptor and project metadata.
 
 Resolved W3C annotations can include `madoc:imageRegionUrl`. Crops use
 rectangular bounds and a width of up to 256 pixels. They are available for
