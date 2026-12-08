@@ -1,6 +1,9 @@
 import { Queue, QueueScheduler, QueueSchedulerOptions, QueueEvents } from 'bullmq';
 import { api } from '../gateway/api.server';
-import { reconcileStalledExport } from './reconcile-stalled-export';
+import { createPostgresPool } from '../database/create-postgres-pool';
+import { config } from '../config';
+import { ProjectExportRepository } from '../repository/project-export-repository';
+import { type ExportQueueJobData, reconcileStalledExport } from './reconcile-stalled-export';
 
 const configOptions: QueueSchedulerOptions = {
   connection: {
@@ -11,7 +14,8 @@ const configOptions: QueueSchedulerOptions = {
 
 const scheduler = new QueueScheduler('madoc-ts', configOptions);
 const queueEvents = new QueueEvents('madoc-ts', configOptions);
-let jobLookup: Queue | undefined;
+let jobLookup: Queue<ExportQueueJobData> | undefined;
+let exportRepository: ProjectExportRepository | undefined;
 
 if (process.env.NODE_ENV !== 'production') {
   queueEvents.on('completed', jobId => {
@@ -31,7 +35,11 @@ scheduler.on('failed', (jobId, error) => {
   jobLookup ??= new Queue('madoc-ts', configOptions);
   void jobLookup
     .getJob(jobId)
-    .then(job => reconcileStalledExport(job?.data, error.message, api))
+    .then(job =>
+      reconcileStalledExport(job, error.message, api, () => {
+        return (exportRepository ??= new ProjectExportRepository(createPostgresPool(config.postgres)));
+      })
+    )
     .catch(error => console.error('Could not reconcile stalled project export', jobId, error));
 });
 

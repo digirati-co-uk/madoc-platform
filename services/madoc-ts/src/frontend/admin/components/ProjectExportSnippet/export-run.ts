@@ -61,7 +61,9 @@ export function getExportProjectId(task: Pick<ExportResourceTask, 'subject' | 'p
 export function describeExportRun(run: ExportRunView): string {
   switch (run.phase) {
     case 'queued':
-      return 'Waiting for a worker to pick this up. Only one export runs at a time for each site.';
+      return run.completed > 0
+        ? `Waiting to resume the export. ${run.completed} of ${run.total} items are already processed.`
+        : 'Waiting for a worker to pick this up. Only one export runs at a time for each site.';
     case 'exporting':
       return run.total > 0
         ? `Exporting resources: ${run.completed} of ${run.total} processed.`

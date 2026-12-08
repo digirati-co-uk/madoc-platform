@@ -296,9 +296,14 @@ async function verifyStagedFiles(run: ProjectExportRun, repository: ProjectExpor
   }
 }
 
-export async function runProjectExport(task: ExportResourceTask & { id: string }, taskApi: ApiClient) {
+export async function runProjectExport(
+  task: ExportResourceTask & { id: string },
+  taskApi: ApiClient,
+  resumingAfterStall = false
+) {
   const [request, { siteId, userId }] = task.parameters;
   const runId = request.runId!;
+  const renderConcurrency = resumingAfterStall ? 1 : concurrency;
   if (task.status === 3) return;
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(runId)) throw new Error('Invalid export run identifier');
   pool ||= createPostgresPool(config.postgres);
@@ -391,9 +396,9 @@ export async function runProjectExport(task: ExportResourceTask & { id: string }
               const pending = await repository.pending(run.id, batchSize);
               if (!pending.length) break;
               // Keep requests bounded. The shared work ledger commits each renderer's result before progress advances.
-              for (let offset = 0; offset < pending.length; offset += concurrency) {
+              for (let offset = 0; offset < pending.length; offset += renderConcurrency) {
                 const results = await Promise.allSettled(
-                  pending.slice(offset, offset + concurrency).map(work =>
+                  pending.slice(offset, offset + renderConcurrency).map(work =>
                     processExportWork(run, work, repository, async subExport => {
                       if (getWorkFormat(run, work)[0] === 'standard-contributions') {
                         return [await writeStandardContributions(pool!, run, work)];

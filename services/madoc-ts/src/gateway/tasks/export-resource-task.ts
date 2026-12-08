@@ -213,14 +213,14 @@ async function reconcileManifestCsvTask(taskId: string, api: ApiClient): Promise
   });
 }
 
-export const jobHandler = async (name: string, taskId: string, api: ApiClient) => {
+export const jobHandler = async (name: string, taskId: string, api: ApiClient, resumingAfterStall = false) => {
   switch (name) {
     case 'created': {
       const task = await api.getTask<ExportResourceTask>(taskId, { detail: true });
       if (task.parameters[0].runId) {
         const { runProjectExport } = await import('../../extensions/project-export/project-export-runner');
         try {
-          return await runProjectExport(task, api);
+          return await runProjectExport(task, api, resumingAfterStall);
         } catch (error) {
           if (error && typeof error === 'object' && 'status' in error && error.status === 404) {
             throw new Error('A project export resource disappeared before publication', { cause: error });
