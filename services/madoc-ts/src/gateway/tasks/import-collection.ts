@@ -143,7 +143,7 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient) =
 
       // Explicit recovery must not depend on the source collection still being available.
       if (task.state.skipFailedManifests && task.state.resourceId && task.state.manifestIds?.length) {
-        const { tasks: manifestTasks } = await api.getTasks<ImportManifestTask>(0, {
+        const { tasks: manifestTasks } = await api.getTasks<ImportManifestTask & { id: string }>(0, {
           parent_task_id: taskId,
           type: importManifest.type,
           all: true,
