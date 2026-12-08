@@ -196,6 +196,7 @@ import {
   createProjectExport,
   downloadProjectExport,
   downloadProjectExportErrors,
+  removeProjectExport,
   retryProjectExport,
 } from './routes/projects/create-project-export';
 import { createResourceClaim, prepareResourceClaim } from './routes/projects/create-resource-claim';
@@ -789,6 +790,7 @@ export const router = new TypedRouter({
     { schemaName: 'ProjectExportCreateRequest' },
   ],
   'retry-project-export': [TypedRouter.POST, '/api/madoc/projects/:id/export/:taskId/retry', retryProjectExport],
+  'remove-project-export': [TypedRouter.DELETE, '/api/madoc/projects/:id/export/:taskId', removeProjectExport],
   'download-project-export': [
     TypedRouter.GET,
     '/s/:slug/madoc/api/projects/:id/export/:taskId/download',

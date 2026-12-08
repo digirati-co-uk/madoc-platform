@@ -64,6 +64,7 @@ export function ViewProjectExports({ hideCreate, title = 'Project exports' }: Vi
               onRefresh={refetch}
               task={task}
               apiDownload
+              allowRemove
               flex
             />
           ))}

@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { createReadStream, promises as fs } from 'fs';
+import { sql } from 'slonik';
 import { getProject } from '../../database/queries/project-queries';
 import { exportArchive, exportErrorReport } from '../../extensions/project-export/export-artifact';
 import {
@@ -10,7 +11,7 @@ import {
 import type { ExportPlan, ExportResourceRequest } from '../../extensions/project-export/types';
 import { api } from '../../gateway/api.server';
 import * as exportResourceTask from '../../gateway/tasks/export-resource-task';
-import { ProjectExportRepository } from '../../repository/project-export-repository';
+import { projectExportSiteLock, ProjectExportRepository } from '../../repository/project-export-repository';
 import type { RouteMiddleware, ServerContext } from '../../types/route-middleware';
 import { NotFound } from '../../utility/errors/not-found';
 import { RequestError } from '../../utility/errors/request-error';
@@ -159,6 +160,39 @@ export const retryProjectExport: RouteMiddleware<ProjectExportParams> = async co
     id: run.id,
     taskId: context.params.taskId,
   });
+};
+
+export const removeProjectExport: RouteMiddleware<ProjectExportParams> = async context => {
+  const { auth, project, siteApi } = await getProjectExportContext(context);
+  const { taskId } = context.params;
+  await context.connection.transaction(async db => {
+    const run = await new ProjectExportRepository(db).getForTask(auth.siteId, project.id, taskId);
+    if (run) {
+      const locked = await db.oneFirst<boolean>(
+        sql`select pg_try_advisory_xact_lock(${projectExportSiteLock}, ${auth.siteId})`
+      );
+      if (!locked) throw new RequestError('Another export is running. Try removing this export once it finishes.');
+    }
+    const task = await siteApi.getTask<exportResourceTask.ExportResourceTask>(taskId, { detail: true });
+    if (
+      task.id !== taskId ||
+      task.type !== exportResourceTask.type ||
+      task.subject !== `urn:madoc:project:${project.id}` ||
+      task.parameters?.[0]?.runId !== run?.id
+    )
+      throw new NotFound();
+    if (task.status !== -1 && task.status !== 3)
+      throw new RequestError('Wait for the export to finish before removing it');
+
+    if (run) {
+      // A retry can still reference the staged work. Leave it to the staging-cleanup job.
+      await fs.rm(exportArchive(run.id), { force: true });
+      await fs.rm(exportErrorReport(run.id), { force: true });
+    }
+    // Legacy tasks share download paths, so only remove their task record.
+    await siteApi.deleteTask(taskId);
+  });
+  context.status = 204;
 };
 
 function projectExportFile(errors = false): RouteMiddleware<ProjectExportParams & { slug: string }> {
