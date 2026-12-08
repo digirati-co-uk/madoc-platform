@@ -17,14 +17,14 @@ import { isContributor } from '../../../shared/utility/user-roles';
 import { useRelativeLinks } from '../../hooks/use-relative-links';
 import { useUserHomepage } from '../../hooks/use-user-homepage';
 
-function DashboardCanvasRelease({ task }: { task: BaseTask }) {
+function DashboardCanvasRelease({ task, onReleased }: { task: BaseTask; onReleased: () => Promise<unknown> }) {
   const project = useProjectByTask(task);
-  return project ? <ReleaseCanvasClaim task={task} project={project} className="mt-1" /> : null;
+  return project ? <ReleaseCanvasClaim task={task} project={project} onReleased={onReleased} className="mt-1" /> : null;
 }
 
 export function ContributionsTasks() {
   const { t } = useTranslation();
-  const { data } = useUserHomepage();
+  const { data, refetch } = useUserHomepage();
   const createLink = useRelativeLinks();
 
   const rootTaskMap = useMemo(() => {
@@ -107,7 +107,7 @@ export function ContributionsTasks() {
                   <TableRowLabel>
                     <Link to={getLink(task)}>{task.name}</Link>
                     {isDraftResourceClaim(task) && task.subject && parseUrn(task.subject)?.type === 'canvas' ? (
-                      <DashboardCanvasRelease task={task} />
+                      <DashboardCanvasRelease task={task} onReleased={refetch} />
                     ) : null}
                   </TableRowLabel>
                 </TableRow>
