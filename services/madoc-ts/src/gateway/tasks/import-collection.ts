@@ -109,17 +109,17 @@ async function completeCollectionImport(
     (task.subtasks || []).some(subtask => subtask.status === tasks.STATUS.DONE && subtask.state?.metadataTruncated);
 
   await userApi.updateCollectionStructure(task.state.resourceId as number, result.resourceIds);
-  await api.updateTask(task.id, {
-    ...changeStatus('done', { state: { skippedManifestIds: result.skippedManifestIds, metadataTruncated } }),
-    status_text: result.skippedManifestIds.length ? 'done with skipped manifests' : status[tasks.STATUS.DONE],
-  });
-
   if (siteId) {
     const site = await userApi.getSiteDetails(siteId);
     if (site.config.autoPublishImport) {
       await userApi.publishCollection(task.state.resourceId as number);
     }
   }
+
+  await api.updateTask(task.id, {
+    ...changeStatus('done', { state: { skippedManifestIds: result.skippedManifestIds, metadataTruncated } }),
+    status_text: result.skippedManifestIds.length ? 'done with skipped manifests' : status[tasks.STATUS.DONE],
+  });
 
   if (!task.parent_task) {
     await userApi.notifications.createNotification({
@@ -138,20 +138,27 @@ async function completeCollectionImport(
 export const jobHandler = async (name: string, taskId: string, api: ApiClient) => {
   switch (name) {
     case 'created': {
-      const vault = new Vault();
       const task = await api.acceptTask<ImportCollectionTask>(taskId);
       const [userId, siteId, manifestIds] = task.parameters;
 
       // Explicit recovery must not depend on the source collection still being available.
-      if (task.state.skipFailedManifests && task.state.resourceId && task.state.manifestIds) {
-        const result = getManifestImportResult(task.subtasks || [], task.state.manifestIds, true);
-        if (result) {
-          await completeCollectionImport(api, task as ImportCollectionTask & { id: string }, result);
-          return;
+      if (task.state.skipFailedManifests && task.state.resourceId && task.state.manifestIds?.length) {
+        const { tasks: manifestTasks } = await api.getTasks<ImportManifestTask>(0, {
+          parent_task_id: taskId,
+          type: importManifest.type,
+          all: true,
+          detail: true,
+        });
+        const result = getManifestImportResult(manifestTasks, task.state.manifestIds, true);
+        if (!result || !result.resourceIds.length) {
+          throw new Error('Wait for all manifest imports to finish and at least one to succeed before completing the collection.');
         }
+        await completeCollectionImport(api, { ...task, id: taskId, subtasks: manifestTasks }, result);
+        return;
       }
 
       // 1. Fetch collection
+      const vault = new Vault();
       const json = JSON.parse(await fetchIiifResource(task.subject));
       const iiifCollection = await vault.loadCollection(task.subject, json);
 
@@ -243,7 +250,7 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient) =
 
       if (task.state.skipFailedManifests && task.id) {
         const result = getManifestImportResult(task.subtasks || [], targetManifestIds, true);
-        if (result) {
+        if (result?.resourceIds.length) {
           await completeCollectionImport(
             api,
             {
@@ -270,7 +277,7 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient) =
       const task = await api.getTaskById<ImportCollectionTask>(taskId);
       const [, , requestedManifestIds] = task.parameters;
 
-      if (!task.state.resourceId) {
+      if (!task.state.resourceId || task.status === tasks.STATUS.DONE) {
         return;
       }
 
@@ -288,7 +295,7 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient) =
       }
 
       const result = getManifestImportResult(task.subtasks || [], manifestIds, task.state.skipFailedManifests);
-      if (!result) {
+      if (!result || (task.state.skipFailedManifests && !result.resourceIds.length)) {
         return;
       }
 
