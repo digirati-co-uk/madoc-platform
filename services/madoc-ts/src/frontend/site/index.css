@@ -70,6 +70,14 @@
 
 @tailwind utilities;
 
+.site-terms .styled-editor ul:not(.checkbox_list) {
+  list-style-type: disc;
+}
+
+.site-terms .styled-editor > ol {
+  list-style-type: decimal;
+}
+
 .madoc-review-listing a {
   color: var(--madoc-accent-link, #4265e9);
   text-decoration: none;

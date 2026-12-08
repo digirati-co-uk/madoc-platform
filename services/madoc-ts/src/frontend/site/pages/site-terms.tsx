@@ -58,7 +58,7 @@ export function SiteTerms() {
         <SuccessMessage>{t('You have accepted the terms of use for this site.')}</SuccessMessage>
       ) : null}
 
-      <div style={{ maxWidth: 750, margin: 'auto' }}>
+      <div className="site-terms mx-auto max-w-[750px]">
         <StaticMarkdownBlock markdown={data?.latest?.terms?.markdown || ''} />
 
         {isAdmin ? (
