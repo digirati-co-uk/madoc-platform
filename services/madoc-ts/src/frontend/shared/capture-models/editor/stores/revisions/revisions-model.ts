@@ -136,7 +136,10 @@ export type RevisionsModel = {
       updateRevision: (req: RevisionRequest, status?: string) => Promise<RevisionRequest>;
       revisionId?: string;
       status?: string;
-    }
+    },
+    undefined,
+    Record<string, never>,
+    Promise<{ saved: RevisionRequest; unchangedLocal?: RevisionRequest } | undefined>
   >;
   // Import will take in the persisted revision, or a full PUT
   importRevision: Action<RevisionsModel, { revisionRequest: RevisionRequest }>;

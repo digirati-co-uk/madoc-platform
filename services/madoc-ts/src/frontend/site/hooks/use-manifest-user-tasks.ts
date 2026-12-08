@@ -44,7 +44,8 @@ export function useManifestUserTasks() {
           await invalidate();
         }
       }
-    }
+    },
+    { throwOnError: true }
   );
 
   return useMemo(() => {

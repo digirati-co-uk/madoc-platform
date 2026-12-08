@@ -1,8 +1,7 @@
 import { Revisions } from '../capture-models/editor/stores/revisions/index';
 import { RevisionRequest } from '../capture-models/types/revision-request';
 import { useOptionalApi } from './use-api';
-import { useMutation } from 'react-query';
-import { createContext, useCallback, useContext } from 'react';
+import { createContext, useCallback, useContext, useRef } from 'react';
 import { useUser } from './use-site';
 
 interface ViewerSavingContextType {
@@ -24,74 +23,46 @@ export function useViewerSaving(
   const api = useOptionalApi();
   const saveCtx = useViewerSavingContext(); // @todo migrate all API to this.
   const user = useUser();
-  const persistRevision = Revisions.useStoreActions(a => a.persistRevision);
+  const store = Revisions.useStore();
   const resetStructure = Revisions.useStoreActions(a => a.resetStructure);
-
-  const [createRevision] = useMutation(
-    async ({ req, status }: { req: RevisionRequest; status?: string }): Promise<RevisionRequest> => {
-      req.author =
-        req.author || !user
-          ? req.author
-          : {
-              type: 'Person',
-              id: `urn:madoc:user:${user.id}`,
-              name: user.name,
-            };
-
-      const save = saveCtx?.createRevision || api?.createCaptureModelRevision.bind(api) || null;
-      let response = req;
-
-      if (save) {
-        response = await save(req, status);
-      }
-      if (afterSave) {
-        await afterSave(response, status);
-      }
-      if (status === 'submitted') {
-        resetStructure();
-      }
-      return response;
-    }
-  );
-  const [updateRevision] = useMutation(
-    async ({ req, status }: { req: RevisionRequest; status?: string }): Promise<RevisionRequest> => {
-      let response = req;
-      const update = saveCtx?.updateRevision || api?.updateCaptureModelRevision.bind(api) || null;
-
-      if (update) {
-        response = await update(req, status);
-      }
-      if (afterSave) {
-        await afterSave(response, status);
-      }
-      if (status === 'submitted') {
-        resetStructure();
-      }
-      return response;
-    }
-  );
+  const pendingSubmission = useRef<{ local: RevisionRequest; saved: RevisionRequest } | undefined>(undefined);
 
   return useCallback(
-    (revisionRequest: RevisionRequest, status: string | undefined) => {
-      return persistRevision({
-        createRevision: async (req, s) => {
-          const create = await createRevision({ req, status: s });
-          if (!create) {
-            throw new Error('Could not create revision');
-          }
-          return create;
-        },
-        updateRevision: async (req, s) => {
-          const update = await updateRevision({ req, status: s });
-          if (!update) {
-            throw new Error('Could not update revision');
-          }
-          return update;
-        },
-        revisionId: revisionRequest.revision.id,
-        status,
-      });
+    async (revisionRequest: RevisionRequest, status: string | undefined) => {
+      const revisionId = revisionRequest.revision.id;
+      const pending = pendingSubmission.current;
+      let saved: RevisionRequest | undefined;
+      if (status === 'submitted' && pending?.local === revisionRequest) {
+        // The revision was saved. Retry the handoff without writing it again.
+        saved = pending.saved;
+      } else {
+        const create = saveCtx?.createRevision || api?.createCaptureModelRevision.bind(api);
+        const update = saveCtx?.updateRevision || api?.updateCaptureModelRevision.bind(api);
+        const persisted = await store.getActions().persistRevision({
+          createRevision: async (req, nextStatus) => {
+            const author =
+              req.author || (user && { type: 'Person' as const, id: `urn:madoc:user:${user.id}`, name: user.name });
+            const request = author ? { ...req, author } : req;
+            return create ? create(request, nextStatus) : request;
+          },
+          updateRevision: async (req, nextStatus) => (update ? update(req, nextStatus) : req),
+          revisionId,
+          status,
+        });
+        saved = persisted?.saved;
+        if (status === 'submitted' && persisted?.unchangedLocal) {
+          pendingSubmission.current = { local: persisted.unchangedLocal, saved: persisted.saved };
+        }
+      }
+      if (!saved) {
+        return;
+      }
+      await afterSave?.(saved, status);
+      pendingSubmission.current = undefined;
+      if (status === 'submitted') {
+        resetStructure();
+      }
     },
-    [createRevision, persistRevision, updateRevision]
+    [afterSave, api, resetStructure, saveCtx, store, user]
   );
 }

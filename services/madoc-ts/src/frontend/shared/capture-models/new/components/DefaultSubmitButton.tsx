@@ -91,7 +91,7 @@ export const DefaultSubmitButton: EditorRenderingConfig['SubmitButton'] = ({
             return (
               <div>
                 {status === 'error' && (
-                  <div style={{ color: '#c74158', marginBottom: '0.5em' }}>
+                  <div role="alert" style={{ color: '#c74158', marginBottom: '0.5em' }}>
                     {t('Error - Unable to save your submission')}
                   </div>
                 )}
@@ -119,9 +119,7 @@ export const DefaultSubmitButton: EditorRenderingConfig['SubmitButton'] = ({
                       disabled={isLoading || !canSubmit}
                       $primary
                       onClick={() => {
-                        saveRevision('submitted').then(() => {
-                          deselectRevision();
-                        });
+                        saveRevision('submitted', { onSuccess: deselectRevision });
                       }}
                     >
                       {isLoading ? t('Saving...') : t('Submit')}
