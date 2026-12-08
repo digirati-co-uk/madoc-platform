@@ -40,7 +40,8 @@ import { buildStandardSummary, standardSummaryPath } from './standard-summary';
 import type { ExportConfig, ExportDataOptions, ExportFileDefinition, SupportedExportResource } from './types';
 
 const batchSize = 48;
-const concurrency = 4;
+// Canvas formats can load and serialise full capture models. Bound that peak per worker.
+const concurrency = 2;
 
 const standardCanvasFormats: Record<string, ExportConfig> = {
   [canvasAnnotationExport.type]: canvasAnnotationExport,
@@ -54,7 +55,7 @@ let activeRuns = 0;
 const waitingRuns: Array<() => void> = [];
 
 async function withExportSlot(run: () => Promise<void>) {
-  if (activeRuns >= 2) {
+  if (activeRuns > 0) {
     await new Promise<void>(resolve => waitingRuns.push(resolve));
   } else {
     activeRuns++;
@@ -302,7 +303,7 @@ export async function runProjectExport(task: ExportResourceTask & { id: string }
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(runId)) throw new Error('Invalid export run identifier');
   pool ||= createPostgresPool(config.postgres);
   const postgres = config.postgres;
-  lockPool ||= createPostgresPool(typeof postgres === 'string' ? postgres : { ...postgres, postgres_pool_size: 2 });
+  lockPool ||= createPostgresPool(typeof postgres === 'string' ? postgres : { ...postgres, postgres_pool_size: 1 });
   let ran = false;
   do {
     await withExportSlot(() =>
@@ -370,6 +371,20 @@ export async function runProjectExport(task: ExportResourceTask & { id: string }
           const stats = await repository.stats(run.id);
           if (!run.request.standard) Object.assign(stats, await repository.stats(run.id));
           await progress('exporting', stats);
+          const completed = () => stats.succeeded + stats.empty + stats.failed;
+          let lastMemorySample = completed();
+          function logMemory(phase: string) {
+            const { rss, heapUsed } = process.memoryUsage();
+            console.info('Project export worker memory', {
+              runId,
+              phase,
+              completed: completed(),
+              total: stats.expected,
+              rssMiB: Math.round(rss / 1048576),
+              heapMiB: Math.round(heapUsed / 1048576),
+            });
+          }
+          logMemory('exporting');
           const siteApi = await getSiteApi(taskApi, { siteId, userId }, true);
           try {
             for (;;) {
@@ -406,9 +421,14 @@ export async function runProjectExport(task: ExportResourceTask & { id: string }
               }
               if (!run.request.standard) Object.assign(stats, await repository.stats(run.id));
               await progress('exporting', stats);
+              if (completed() - lastMemorySample >= 1000) {
+                logMemory('exporting');
+                lastMemorySample = completed();
+              }
             }
 
             await progress('packaging', stats);
+            logMemory('packaging');
             await verifyStagedFiles(run, repository);
             Object.assign(stats, await repository.stats(run.id));
             const projectSlug = run.request.projectSlug ?? `project-${run.project_id}`;

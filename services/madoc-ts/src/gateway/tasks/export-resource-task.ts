@@ -56,9 +56,11 @@ export function createTask(
   {
     label,
     summary,
+    retryOf,
   }: {
     label?: string;
     summary?: string;
+    retryOf?: string;
   } = {}
 ): ExportResourceTask {
   const subject = `urn:madoc:${request.subject.type}:${request.subject.id}`;
@@ -82,7 +84,7 @@ export function createTask(
       },
     ],
     state: request.runId
-      ? { exportRun: { phase: 'queued', completed: 0, total: 0, failed: 0, artifactReady: false } }
+      ? { exportRun: { phase: 'queued', completed: 0, total: 0, failed: 0, artifactReady: false, retryOf } }
       : {},
     events: request.runId
       ? ['madoc-ts.created']

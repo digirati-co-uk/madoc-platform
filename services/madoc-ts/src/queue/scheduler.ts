@@ -1,4 +1,6 @@
-import { QueueScheduler, QueueSchedulerOptions, QueueEvents } from 'bullmq';
+import { Queue, QueueScheduler, QueueSchedulerOptions, QueueEvents } from 'bullmq';
+import { api } from '../gateway/api.server';
+import { reconcileStalledExport } from './reconcile-stalled-export';
 
 const configOptions: QueueSchedulerOptions = {
   connection: {
@@ -9,6 +11,7 @@ const configOptions: QueueSchedulerOptions = {
 
 const scheduler = new QueueScheduler('madoc-ts', configOptions);
 const queueEvents = new QueueEvents('madoc-ts', configOptions);
+let jobLookup: Queue | undefined;
 
 if (process.env.NODE_ENV !== 'production') {
   queueEvents.on('completed', jobId => {
@@ -21,6 +24,15 @@ if (process.env.NODE_ENV !== 'production') {
 
 queueEvents.on('failed', (jobId, err) => {
   console.error('Job failed with error error', jobId, err);
+});
+
+scheduler.on('failed', (jobId, error) => {
+  // The scheduler's connection can be blocked waiting for the next delayed job.
+  jobLookup ??= new Queue('madoc-ts', configOptions);
+  void jobLookup
+    .getJob(jobId)
+    .then(job => reconcileStalledExport(job?.data, error.message, api))
+    .catch(error => console.error('Could not reconcile stalled project export', jobId, error));
 });
 
 console.log(`Scheduler ${scheduler.name} starting...`);

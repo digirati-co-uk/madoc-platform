@@ -101,6 +101,11 @@ export function sortExportTasks<T extends Pick<ExportResourceTask, 'created_at' 
   return [...tasks].sort((a, b) => time(b) - time(a));
 }
 
+export function visibleProjectExports(tasks: ExportResourceTask[]): ExportResourceTask[] {
+  const replaced = new Set(tasks.map(task => getExportRun(task)?.retryOf));
+  return sortExportTasks(tasks.filter(task => !(task.status === -1 && task.id && replaced.has(task.id))));
+}
+
 export const exportPhaseLabels: Record<ExportRunPhase, string> = {
   queued: 'Queued',
   exporting: 'Exporting',

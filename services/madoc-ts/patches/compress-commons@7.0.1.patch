@@ -1,0 +1,61 @@
+diff --git a/lib/archivers/zip/zip-archive-output-stream.js b/lib/archivers/zip/zip-archive-output-stream.js
+index 33711fc865a7332b212a8ca3a72a2dc8dce269ca..ff41a1bd79681a149839b3dd93e5343f1d60de1e 100644
+--- a/lib/archivers/zip/zip-archive-output-stream.js
++++ b/lib/archivers/zip/zip-archive-output-stream.js
+@@ -1,3 +1,4 @@
++import { once } from "node:events";
+ import { inherits } from "util";
+ import crc32 from "crc-32";
+ import { CRC32Stream, DeflateCRC32Stream } from "crc32-stream";
+@@ -109,21 +110,36 @@ export default class ZipArchiveOutputStream extends ArchiveOutputStream {
+   }
+-
++
+   _finish() {
+-    this._archive.centralOffset = this.offset;
+-    this._entries.forEach(
+-      function (ae) {
+-        this._writeCentralFileHeader(ae);
+-      }.bind(this),
+-    );
+-    this._archive.centralLength = this.offset - this._archive.centralOffset;
+-    if (this.isZip64()) {
+-      this._writeCentralDirectoryZip64();
+-    }
+-    this._writeCentralDirectoryEnd();
+-    this._archive.processing = false;
++    if (this._archive.finished) return;
+     this._archive.finish = true;
+     this._archive.finished = true;
+-    this.end();
++    this._writeCentralDirectory().catch(error => this.destroy(error));
++  }
++
++  async _writeCentralDirectory() {
++    this._archive.centralOffset = this.offset;
++    // A large central directory can queue millions of tiny writes in one tick.
++    const controller = new AbortController();
++    const abort = () => controller.abort();
++    this.once("close", abort);
++    try {
++      for (const entry of this._entries) {
++        if (this.destroyed) return;
++        this._writeCentralFileHeader(entry);
++        if (this.writableNeedDrain) {
++          await once(this, "drain", { signal: controller.signal });
++        }
++      }
++      this._archive.centralLength = this.offset - this._archive.centralOffset;
++      if (this.isZip64()) {
++        this._writeCentralDirectoryZip64();
++      }
++      this._writeCentralDirectoryEnd();
++      this._archive.processing = false;
++      this.end();
++    } finally {
++      this.removeListener("close", abort);
++    }
+   }
+-
++
+   _normalizeEntry(ae) {

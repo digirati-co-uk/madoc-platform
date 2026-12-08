@@ -60,15 +60,18 @@ async function scheduleProjectExport(
   request: Omit<ExportResourceRequest, 'runId' | 'output' | 'subject' | 'context'>,
   title: string,
   summary?: string,
-  retryOf?: string
+  retryOf?: { id: string; taskId: string }
 ) {
   const { auth, project, siteApi, repository } = services;
   const runId = randomUUID();
   const subject = { type: 'project' as const, id: project.id };
   const projectSlug = request.projectSlug ?? project.slug ?? `project-${project.id}`;
   const slug =
-    projectSlug.replace(/[^\w-]+/gu, '-').replace(/^-+/, '').slice(0, 60).replace(/-+$/, '') ||
-    `project-${project.id}`;
+    projectSlug
+      .replace(/[^\w-]+/gu, '-')
+      .replace(/^-+/, '')
+      .slice(0, 60)
+      .replace(/-+$/, '') || `project-${project.id}`;
   const date = new Date().toISOString().slice(0, 10);
   const output: ExportResourceRequest['output'] = {
     type: 'zip',
@@ -77,9 +80,13 @@ async function scheduleProjectExport(
     options: { tempDir: `project-runs/${runId}` },
   };
   const fullRequest = { ...request, subject, context: subject, output, runId, projectSlug };
-  await repository.register(runId, auth.siteId, project.id, auth.id, fullRequest, retryOf);
+  await repository.register(runId, auth.siteId, project.id, auth.id, fullRequest, retryOf?.id);
   const task = await siteApi.newTask(
-    exportResourceTask.createTask(fullRequest, auth.id, auth.siteId, { label: title, summary })
+    exportResourceTask.createTask(fullRequest, auth.id, auth.siteId, {
+      label: title,
+      summary,
+      retryOf: retryOf?.taskId,
+    })
   );
   await repository.attach(runId, task.id);
   context.response.body = { task };
@@ -148,7 +155,10 @@ export const retryProjectExport: RouteMiddleware<ProjectExportParams> = async co
   const task = await services.siteApi.getTask<exportResourceTask.ExportResourceTask>(context.params.taskId);
   if (task.status !== -1 && task.state?.exportRun?.phase !== 'partial')
     throw new RequestError('This export has no failed work to retry');
-  await scheduleProjectExport(context, services, run.request, task.name, task.description, run.id);
+  await scheduleProjectExport(context, services, run.request, task.name, task.description, {
+    id: run.id,
+    taskId: context.params.taskId,
+  });
 };
 
 function projectExportFile(errors = false): RouteMiddleware<ProjectExportParams & { slug: string }> {
