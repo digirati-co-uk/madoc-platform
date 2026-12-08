@@ -210,13 +210,14 @@ async function buildIIIF(context: Parameters<RouteMiddleware<IIIFBuildParams>>[0
     };
   };
 
+  const { projectSlug } = context.params;
   const isAdmin = context.state.jwt?.site.id === context.state.site.id && !!context.state.jwt?.scope.includes('site.admin');
   const resourceInfo = await requireIIIFResource(
     context.connection,
     context.state.site.id,
     Number(context.params.id),
     isAdmin,
-    collectionRoute
+    collectionRoute || projectSlug ? { slug: projectSlug } : undefined
   );
   if (collectionRoute && resourceInfo.resource_type !== 'collection') throw new NotFound();
   // Collection contents vary by access and child publication, independently of the collection revision.
@@ -250,7 +251,6 @@ async function buildIIIF(context: Parameters<RouteMiddleware<IIIFBuildParams>>[0
   const site = context.state.site;
   const siteSlug = context.params.slug;
   const manifestId = Number(context.params.id);
-  const projectSlug = context.params.projectSlug;
 
   const baseUrl = `${gatewayHost}/s/${siteSlug}`;
   const madocIdsByResourceId = new Map<string, number>();

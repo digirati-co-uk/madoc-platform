@@ -56,7 +56,7 @@ export async function requireIIIFResource(
   siteId: number,
   resourceId: number,
   admin = true,
-  allowPublishedProjectCollection = false
+  publishedProjectCollection?: { slug?: string }
 ) {
   const resource = await connection.maybeOne<{
     source: string;
@@ -68,9 +68,10 @@ export async function requireIIIFResource(
     where d.site_id = ${siteId} and d.resource_id = ${resourceId}
       and d.resource_type in ('manifest', 'canvas', 'collection')
       and (${admin} or (d.resource_type in ('manifest', 'collection') and d.published = true) or (
-        ${allowPublishedProjectCollection} and d.resource_type = 'collection' and exists (
+        ${Boolean(publishedProjectCollection)} and d.resource_type = 'collection' and exists (
           select 1 from iiif_project p
           where p.site_id = d.site_id and p.collection_id = d.resource_id and p.status in (1, 2)
+            ${publishedProjectCollection?.slug ? sql`and p.slug = ${publishedProjectCollection.slug}` : sql``}
         )
       ) or (
         d.resource_type = 'canvas' and exists (
