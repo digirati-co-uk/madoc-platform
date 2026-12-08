@@ -74,6 +74,7 @@ function setup(overrides: Partial<ProjectConfiguration> = {}) {
     getCaptureModelRevision,
     siteManager,
     assignUserToTask,
+    getTask,
     getTasks,
     transaction,
     query,
@@ -141,6 +142,19 @@ test('leaves the task open for manual assignment if the explicit pool has no act
   const fixture = setup({ reviewerPool: [999] });
 
   expect(await fixture.assign()).toMatchObject({ user: null });
+  expect(fixture.assignUserToTask).not.toHaveBeenCalled();
+});
+
+test('late automatic assignment leaves a closed review terminal', async () => {
+  const fixture = setup({ claimGranularity: 'canvas', reviewerPool: [21] });
+  fixture.task.parent_task = 'canvas-task';
+  fixture.getTask
+    .mockResolvedValueOnce(fixture.task)
+    .mockResolvedValueOnce(undefined) // The parent task.
+    .mockResolvedValueOnce({ ...fixture.task, status: -1 });
+
+  expect(await fixture.assign()).toEqual({ user: null, reason: 'This review is closed.' });
+  expect(fixture.query).toHaveBeenCalledWith(expect.objectContaining({ values: ['madoc:review-parent:canvas-task'] }));
   expect(fixture.assignUserToTask).not.toHaveBeenCalled();
 });
 

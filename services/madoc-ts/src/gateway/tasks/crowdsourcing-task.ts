@@ -1,6 +1,7 @@
 import { generateId } from '../../frontend/shared/capture-models/helpers/generate-id';
 import { CaptureModel } from '../../frontend/shared/capture-models/types/capture-model';
 import { findUseManifestTaskFromList } from '../../utility/claim-utilities';
+import { NotFound } from '../../utility/errors/not-found';
 import { parseUrn } from '../../utility/parse-urn';
 import { isContinuableTaskStatus } from '../../utility/resource-status';
 import { BaseTask } from './base-task';
@@ -66,63 +67,63 @@ export interface CrowdsourcingTask extends BaseTask {
   };
 }
 
-async function propogateRejectedCrowdsourcingTask(task: CrowdsourcingTask, api: ApiClient) {
-  const assigneeId = task.assignee?.id;
+function linkedReviewId(task: CrowdsourcingTask) {
+  return task.state?.reviewTask || task.delegated_task;
+}
 
-  // Here we check if its a manifest task.
-  const subject = parseUrn(task.subject);
-  if (subject?.type.toLowerCase() !== 'manifest') {
-    // This could indicate its a Canvas task thats been unassigned.
-    // We will ignore it, although in the future this could be a good place
-    // to check the Capture Model and update it.
+async function getTaskIfPresent<Task extends BaseTask>(api: ApiClient, taskId: string) {
+  try {
+    return await api.getTask<Task>(taskId);
+  } catch (error) {
+    if (!(error instanceof NotFound)) throw error;
+  }
+}
+
+async function settleLinkedReview(task: CrowdsourcingTask, api: ApiClient) {
+  const parentId = task.parent_task;
+  if (!parentId) return;
+
+  const reviewId = linkedReviewId(task);
+  const review = reviewId
+    ? await getTaskIfPresent<CrowdsourcingReview>(api, reviewId)
+    : (
+        await api.getTasks<CrowdsourcingReview>(0, {
+          all: true,
+          detail: true,
+          parent_task_id: parentId,
+          type: 'crowdsourcing-review',
+        })
+      ).tasks.find(candidate => candidate.parameters?.[0] === task.id);
+
+  if (!review?.id || review.type !== 'crowdsourcing-review' || review.parent_task !== parentId || review.status === 3) {
     return;
   }
 
-  // Ignore if we don't have a parent or assignee.
-  if (!task.parent_task || !assigneeId) return;
-
-  // This is the crowdsourcing-manifest-task
-  // const crowdsourcingManifestTask = await api.getTask(task.parent_task, { all: true });
-  //
-  // This will have a list of crowdsourcing-canvas-task, but we can query them directly I think.
-  const crowdsourcingTasks = await api.getTask(task.parent_task, {
+  // Other reviews can exist under the same parent. Only contributions linked to this review count.
+  const siblings = await api.getTasks<CrowdsourcingTask>(0, {
     all: true,
     detail: true,
-    type: 'crowdsourcing-canvas-task',
+    parent_task_id: parentId,
+    type,
   });
-
-  // Also reject reviews.
-  if (task.state.reviewTask) {
-    await api.updateTask(task.state.reviewTask, { status: -1, status_text: 'rejected' }).catch(() => {
-      // Ignore.
-    });
+  let hasApproval = task.status === 3;
+  for (const sibling of siblings.tasks) {
+    if (!sibling.id || sibling.id === task.id || sibling.status === -1) continue;
+    // The list endpoint omits delegated_task. Read the full record for older links without reviewTask.
+    const contribution = linkedReviewId(sibling) ? sibling : await getTaskIfPresent<CrowdsourcingTask>(api, sibling.id);
+    if (!contribution || contribution.status === -1) continue;
+    const link = linkedReviewId(contribution);
+    if (link ? link !== review.id : contribution.id !== review.parameters?.[0]) continue;
+    if (contribution.status !== 3) return;
+    hasApproval = true;
   }
 
-  for (const crowdsourcingCanvasTask of crowdsourcingTasks.subtasks || []) {
-    // Now the user may have created `crowdsourcing-task` instances.
-    // "assignee": {
-    //   "id": "urn:madoc:user:404",
-    //   "name": "nan lloyd williams",
-    //   "is_service": false
-    // },
-    if (crowdsourcingCanvasTask?.assignee?.id) {
-      const crowdsourcingCanvasTaskAssigneeId = crowdsourcingCanvasTask.assignee.id;
-      // Now we can compare
-      if (crowdsourcingCanvasTaskAssigneeId === assigneeId) {
-        // This is a task that the user was assigned to, but since they are rejecting the
-        // Manifest task they are also rejecting the canvas ones.
-        await api.updateTask(crowdsourcingCanvasTask.id, { status: -1, status_text: 'unassigned ' });
-
-        if (crowdsourcingCanvasTask.state.reviewTask) {
-          console.log('REJECTING CANVAS REVIEW TASK', crowdsourcingCanvasTask.state.reviewTask);
-          await api
-            .updateTask(crowdsourcingCanvasTask.state.reviewTask, { status: -1, status_text: 'rejected' })
-            .catch(() => {
-              // Ignore.
-            });
-        }
-      }
-    }
+  const status = hasApproval ? 3 : -1;
+  if (review.status !== status) {
+    await api.updateTask<CrowdsourcingReview>(review.id, {
+      status,
+      status_text: hasApproval ? 'All reviews completed' : 'rejected',
+    });
   }
 }
 
@@ -189,43 +190,39 @@ export function createTask({
 }
 
 export const jobHandler = async (name: string, taskId: string, api: ApiClient) => {
-  // If you throw an exception here, the crowdsourcing task will be marked as rejected. Need to be careful.
-
   switch (name) {
     case 'status.-1': {
+      const task = await api.getTask<CrowdsourcingTask>(taskId);
+      if (task.status !== -1) return;
+      await settleLinkedReview(task, api);
+
+      const userId = task.assignee?.id;
       try {
-        const task = await api.getTask<CrowdsourcingTask>(taskId);
-        const userId = task.assignee?.id;
-        const revision = task.state.revisionId;
-        if (revision) {
-          const revisionRequest = await api.crowdsourcing.getCaptureModelRevision(revision);
-          if (revisionRequest) {
-            // @todo mark revision _request_ as rejected.
-            // await api.deleteCaptureModelRevision(revisionRequest);
-            // await api.updateTask(task.id, {
-            //   status: -1,
-            //   status_text: `rejected`,
-            // });
-          }
-        }
         if (task.parent_task) {
-          const parent = await api.getTask(task.parent_task, { detail: true, all: true, type: 'crowdsourcing-task' });
+          const parent = await api.getTask<CrowdsourcingManifestTask>(task.parent_task, { all: true, assignee: true });
           if (parent.type === 'crowdsourcing-manifest-task') {
-            // We have just rejected a manifest task.
-            await syncManifestTaskStatus(parent as any, api).catch(err => {
-              // Also ignore any errors with sycning.
-              console.log(err);
-            });
+            await syncManifestTaskStatus(parent, api);
+            if (userId && parseUrn(task.subject)?.type === 'manifest') {
+              // Legacy canvas contributions can sit directly under the manifest.
+              // Their own rejection events settle their respective reviews.
+              for (const sibling of parent.subtasks || []) {
+                if (
+                  sibling.type === type &&
+                  parseUrn(sibling.subject)?.type === 'canvas' &&
+                  sibling.assignee?.id === userId &&
+                  sibling.status !== -1 &&
+                  sibling.status !== 3
+                ) {
+                  await api.updateTask(sibling.id, { status: -1, status_text: 'unassigned' });
+                }
+              }
+            }
           }
         }
-
-        // Propogate the -1 to canvas tasks.
-        await propogateRejectedCrowdsourcingTask(task, api).catch(err => {
-          // We will ignore if this errors, since some of the data may be in an undefined
-          // state from previous fixes.
-          console.log(err);
-        });
-
+      } catch (err) {
+        console.log('Error updating parent after contribution rejection', err);
+      }
+      try {
         if (userId && task.status_text !== 'abandoned') {
           const user = parseUrn(userId);
           if (user && user.id) {
@@ -244,15 +241,16 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient) =
           }
         }
       } catch (err) {
-        // likely error if no revision exists.
+        console.log('Error notifying contributor of rejection', err);
       }
 
       break;
     }
     case 'status.2': {
-      try {
-        const task = await api.getTask<CrowdsourcingTask>(taskId);
+      const task = await api.getTask<CrowdsourcingTask>(taskId);
+      if (task.status !== 2) return;
 
+      try {
         if (task.root_task && task.subject_parent && task.assignee && parseUrn(task.subject)?.type === 'canvas') {
           const projects = await api.getProjects(0, { root_task_id: task.root_task });
           if (projects.projects.length) {
@@ -335,74 +333,62 @@ export const jobHandler = async (name: string, taskId: string, api: ApiClient) =
             console.log('project not found');
           }
         }
+      } catch (err) {
+        console.log('Error updating manifest submission', err);
+      }
 
-        if (task.state && task.state.reviewTask) {
-          // If the task has already been reviewed, then mark the review task as having new changes.
-          await api.updateTask(task.state.reviewTask, { status: 5, status_text: 'new changes' });
-        } else if (task.parent_task) {
-          // Check if review exists.
-          const existingReviews = await api.getTasks(0, {
-            parent_task_id: task.parent_task,
-            type: 'crowdsourcing-review',
-            status: [0, 1, 2, 4],
-          });
-          if (existingReviews.tasks.length === 0) {
-            // If this is the first review, create the new task.
-            const response = await api.addSubtasks(reviewTask.createTask(task), task.parent_task);
-            await api.updateTask(task.id, { state: { reviewTask: response.id }, delegated_task: response.id });
-          } else {
-            // We'll just use the first available review.
-            const firstExisting = existingReviews.tasks[0];
-            const id = firstExisting.id;
-            if (id) {
-              await api.updateTask(task.id, {
-                state: { reviewTask: firstExisting.id },
-                delegated_task: firstExisting.id,
-              });
+      const reviewId = linkedReviewId(task);
+      if (reviewId) {
+        // If the task has already been reviewed, then mark the review task as having new changes.
+        await api.updateTask(reviewId, { status: 5, status_text: 'new changes' });
+      } else if (task.parent_task) {
+        // Check if review exists.
+        const existingReviews = await api.getTasks(0, {
+          parent_task_id: task.parent_task,
+          type: 'crowdsourcing-review',
+          status: [0, 1, 2, 4],
+        });
+        if (existingReviews.tasks.length === 0) {
+          // If this is the first review, create the new task.
+          const response = await api.addSubtasks(reviewTask.createTask(task), task.parent_task);
+          await api.updateTask(task.id, { state: { reviewTask: response.id }, delegated_task: response.id });
+        } else {
+          // We'll just use the first available review.
+          const firstExisting = existingReviews.tasks[0];
+          const id = firstExisting.id;
+          if (id) {
+            await api.updateTask(task.id, {
+              state: { reviewTask: firstExisting.id },
+              delegated_task: firstExisting.id,
+            });
 
-              // And then we update the review status.
-              if (firstExisting.status === 1) {
-                await api.updateTask(firstExisting.id, { status: 2, status_text: 'New submission' });
-              }
+            // And then we update the review status.
+            if (firstExisting.status === 1) {
+              await api.updateTask(firstExisting.id, { status: 2, status_text: 'New submission' });
             }
           }
-
-          const parent = await api.getTask<CrowdsourcingCanvasTask>(task.parent_task);
-          if (parent.status !== 3 && parent.status !== 2) {
-            await api.updateTask(parent.id, {
-              status: 2,
-              status_text: `In progress`,
-            });
-          }
         }
-      } catch (err) {
-        console.log('error during review', err);
+
+        const parent = await api.getTask<CrowdsourcingCanvasTask>(task.parent_task);
+        if (parent.status !== 3 && parent.status !== 2) {
+          await api.updateTask(parent.id, {
+            status: 2,
+            status_text: `In progress`,
+          });
+        }
       }
       break;
     }
     case 'status.3': {
-      // When a task is marked as done, do we need to update any other tasks? Are there any outstanding review tasks we need to close?
-      // Load parent id.
-      const task = await api.getTask(taskId);
+      const task = await api.getTask<CrowdsourcingTask>(taskId);
+      if (task.status !== 3) return;
+      await settleLinkedReview(task, api);
       if (task.parent_task) {
         const parent = await api.getTask<CrowdsourcingCanvasTask | CrowdsourcingManifestTask>(task.parent_task, {
           detail: true,
           all: true,
           assignee: true,
         });
-        const workingReviews = (parent.subtasks || []).filter(review => {
-          return review.type === 'crowdsourcing-review' && review.status !== 3;
-        });
-        const remaining = (parent.subtasks || []).find(subTask => {
-          // Remaining tasks that are not rejected or complete.
-          return subTask.type === 'crowdsourcing-task' && subTask.status !== -1 && subTask.status !== 3;
-        });
-        if (!remaining) {
-          // Mark review task as complete.
-          await Promise.all(
-            workingReviews.map(review => api.updateTask(review.id, { status: 3, status_text: 'All reviews completed' }))
-          );
-        }
         if (parent.type === 'crowdsourcing-canvas-task' || parent.type === 'crowdsourcing-manifest-task') {
           const approvalsRequired = parent.state.approvalsRequired || 1;
           if (approvalsRequired) {
