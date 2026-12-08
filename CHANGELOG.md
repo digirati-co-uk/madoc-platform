@@ -5,7 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased](https://github.com/digirati-co-uk/madoc-platform/compare/v2.4.7...main)
+## [Unreleased](https://github.com/digirati-co-uk/madoc-platform/compare/v2.5.0...main)
+
+<!--
+
+### Added
+
+### Changed
+
+### Fixed
+
+### Removed
+
+-->
+
+## [v2.5.0](https://github.com/digirati-co-uk/madoc-platform/compare/v2.4.7...v2.5.0)
 
 ### Added
 
@@ -70,18 +84,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Accepted remote annotation pages that omit empty `items` arrays, including Wellcome manifests, and isolated malformed embedded pages so they do not fail the resource import.
 - Preserved local annotation edits and removals during backfill, retained Presentation 2 extension properties and transcription text, and enforced publication restrictions when displaying imported annotations and plaintext.
 - NS-93: fixed CSS and styling issues from continued Tailwind migration
-
-<!--
-
-### Added
-
-### Changed
-
-### Fixed
-
-### Removed
-
--->
 
 ## [v2.4.7](https://github.com/digirati-co-uk/madoc-platform/compare/v2.4.6...v2.4.7)
 
