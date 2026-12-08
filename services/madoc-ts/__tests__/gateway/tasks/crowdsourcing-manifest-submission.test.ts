@@ -15,6 +15,7 @@ test.each([
   const api = {
     getTask: async () => ({
       type: 'crowdsourcing-task',
+      status: 2,
       subject: 'urn:madoc:canvas:24',
       subject_parent: manifestSubject,
       root_task: 'project-root',

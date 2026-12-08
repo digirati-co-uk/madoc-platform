@@ -18,6 +18,9 @@ import * as fullReindex from '../gateway/tasks/full-reindex-task';
 import * as apiActionTask from '../gateway/tasks/api-action-task';
 import * as migrationTasks from '../capture-model-server/migration/migrate-model-task';
 import * as exportResource from '../gateway/tasks/export-resource-task';
+import { config } from '../config';
+import { createPostgresPool } from '../database/create-postgres-pool';
+import { lockReviewParent } from '../utility/lock-review-parent';
 
 const configOptions: WorkerOptions = {
   connection: {
@@ -26,6 +29,12 @@ const configOptions: WorkerOptions = {
   },
   concurrency: 20,
 };
+
+let reviewLockPool: ReturnType<typeof createPostgresPool> | undefined;
+
+function isContributionReviewEvent(name: string, type: string) {
+  return type === crowdsourcing.type && (name === 'status.-1' || name === 'status.2' || name === 'status.3');
+}
 
 function getSiteId(context: string[]) {
   if (!context || !Array.isArray(context)) {
@@ -103,10 +112,19 @@ const worker = new Worker(
           return await canvas.jobHandler(job.name, job.data.taskId, contextualApi).catch(err => {
             throw err;
           });
-        case crowdsourcing.type:
-          return await crowdsourcing.jobHandler(job.name, job.data.taskId, contextualApi).catch(err => {
-            throw err;
+        case crowdsourcing.type: {
+          const run = () => crowdsourcing.jobHandler(job.name, job.data.taskId, contextualApi);
+          if (!isContributionReviewEvent(job.name, job.data.type)) return await run();
+          const task = await contextualApi.getTask(job.data.taskId);
+          const parentId = task.parent_task;
+          if (!parentId) return await run();
+          // Submission can attach another contribution to a review while a decision is closing it.
+          reviewLockPool ||= createPostgresPool(config.postgres);
+          return await reviewLockPool.transaction(async connection => {
+            await lockReviewParent(connection, parentId);
+            return run();
           });
+        }
         case review.type:
           return await review.jobHandler(job.name, job.data.taskId, contextualApi).catch(err => {
             throw err;
@@ -193,6 +211,14 @@ worker.on('failed', async (job: Job) => {
 
     try {
       const taskApi = contextualApi || api;
+      if (isContributionReviewEvent(job.name, job.data.type)) {
+        // The user or reviewer has already made the transition. Retrying its side effects
+        // must preserve the decision and avoid emitting another rejection event.
+        if (job.attemptsMade >= (job.opts.attempts || 1)) {
+          await taskApi.updateTask(job.data.taskId, { state: { error: job.failedReason } });
+        }
+        return;
+      }
       const state =
         (job.data.type === allIIIFBackfill.type
           ? (await taskApi.getTask<allIIIFBackfill.IIIFBackfillTask>(job.data.taskId)).state

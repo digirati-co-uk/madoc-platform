@@ -7,6 +7,7 @@ import type { CrowdsourcingReview } from '../../gateway/tasks/crowdsourcing-revi
 import type { CrowdsourcingTask } from '../../gateway/tasks/crowdsourcing-task';
 import { parseUrn } from '../../utility/parse-urn';
 import { hasTabularFlaggedCells } from '../../utility/tabular-flags';
+import { lockReviewParent } from '../../utility/lock-review-parent';
 
 export const assignReview: RouteMiddleware<
   { id: string },
@@ -77,7 +78,9 @@ export const assignReview: RouteMiddleware<
     user => (!hasPool || reviewerPool?.includes(user.id)) && (!hasFlaggedSubmissions || !user.automated)
   );
   const parent =
-    task.parent_task && task.parent_task !== project.task_id ? await userApi.getTask(task.parent_task, { all: true, assignee: true }) : undefined;
+    task.parent_task && task.parent_task !== project.task_id
+      ? await userApi.getTask(task.parent_task, { all: true, assignee: true })
+      : undefined;
   const subject = parseUrn(task.subject);
   const manifest =
     subject?.type === 'manifest' ? subject : parseUrn(task.subject_parent || parent?.subject_parent || '');
@@ -103,10 +106,14 @@ export const assignReview: RouteMiddleware<
   };
 
   const pick = async () => {
+    const current = await userApi.getTask(task.id, { all: true, assignee: true });
+    if (current.status === -1 || current.status === 3) {
+      return { user: null, reason: 'This review is closed.' };
+    }
+
     if (manifestSubject) {
       // The assignment itself is the durable record. Renewed or concurrent queue jobs
       // read it under the same project/manifest lock before choosing another reviewer.
-      const current = await userApi.getTask(task.id, { all: true, assignee: true });
       const currentAssignee = current.assignee && !current.assignee.is_service && parseUrn(current.assignee.id);
       if (currentAssignee && currentAssignee.type === 'user') {
         return { user: currentAssignee, reason: 'This review already has an assignee.' };
@@ -133,7 +140,10 @@ export const assignReview: RouteMiddleware<
         if (!hasPool && !randomlyAssignReviewer) {
           if (manuallyAssignedReviewer && reviewer.id !== Number(manuallyAssignedReviewer)) continue;
           const user = await getAvailableUser(reviewer.id);
-          if (user && (manuallyAssignedReviewer || user.site_role === 'admin' || roles.includes(user.site_role || ''))) {
+          if (
+            user &&
+            (manuallyAssignedReviewer || user.site_role === 'admin' || roles.includes(user.site_role || ''))
+          ) {
             return assign(user, 'Assigned to the reviewer already working on this manifest.');
           }
         }
@@ -176,11 +186,16 @@ export const assignReview: RouteMiddleware<
     return assign(fallback, 'Unable to find a reviewer, falling back to a site admin.');
   };
 
-  context.response.body = manifestSubject
-    ? await context.connection.transaction(async connection => {
-        const key = `madoc:reviewer:${siteId}:${project.id}:${manifestSubject}`;
-        await connection.query(sql`select pg_advisory_xact_lock(hashtext(${key})::bigint)`);
-        return pick();
-      })
-    : await pick();
+  const parentId = task.parent_task;
+  context.response.body =
+    parentId || manifestSubject
+      ? await context.connection.transaction(async connection => {
+          if (parentId) await lockReviewParent(connection, parentId);
+          if (manifestSubject) {
+            const key = `madoc:reviewer:${siteId}:${project.id}:${manifestSubject}`;
+            await connection.query(sql`select pg_advisory_xact_lock(hashtext(${key})::bigint)`);
+          }
+          return pick();
+        })
+      : await pick();
 };
