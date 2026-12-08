@@ -16,11 +16,13 @@ export function ReleaseCanvasClaim({
   task,
   next,
   project,
+  onReleased,
   className = 'px-2 py-2 border border-t-0 bg-white',
 }: {
   task: BaseTask;
   next?: boolean;
   project?: Pick<ProjectFull, 'slug' | 'config'>;
+  onReleased?: () => Promise<unknown>;
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -31,7 +33,7 @@ export function ReleaseCanvasClaim({
   const { subject } = useTaskMetadata<{ subject?: SubjectSnippet }>(task);
   const user = useUser();
   const releaseCanvasClaim = useReleaseCanvasClaim();
-  const [release, { isLoading, isError }] = useMutation(releaseCanvasClaim);
+  const [release, { isLoading, isError }] = useMutation(releaseCanvasClaim, { onSuccess: onReleased });
   const taskId = task.id;
 
   if (
