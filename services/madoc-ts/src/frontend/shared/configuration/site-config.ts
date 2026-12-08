@@ -968,6 +968,10 @@ const sharedProjectContributionFields = {
     type: 'checkbox-list-field',
     options: ASSIGNING_CANVAS_OPTIONS,
   },
+  preventCanvasClaimRelease: {
+    label: 'Prevent contributors from releasing canvases',
+    type: 'checkbox-field',
+  },
   randomCanvas: {
     label: 'Randomly select canvas when randomly selecting resource',
     type: 'checkbox-field',

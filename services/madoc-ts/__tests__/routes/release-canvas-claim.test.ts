@@ -116,6 +116,7 @@ test('an admin can unassign a draft assigned to another user', async () => {
     scope: ['site.admin'],
     userId: 3,
     claim: { ...draft, status: 0 },
+    config: { preventCanvasClaimRelease: true },
   });
   await release();
   expect(siteApi.updateTask).toHaveBeenCalledWith(draft.id, abandoned);
@@ -149,14 +150,15 @@ test.each([2, 3, 4, -1])('does not release a non-draft task at status %d', async
   expect(siteApi.updateTask).not.toHaveBeenCalled();
 });
 
-test.each([{ claimGranularity: 'manifest' }, { contributionMode: 'transcription' }] as const)(
-  'keeps canvas release unavailable for project configuration %j',
-  async config => {
-    const { release, siteApi } = setup({ config });
-    await expect(release()).rejects.toThrow('Individual canvas claims cannot be released in this project');
-    expect(siteApi.updateTask).not.toHaveBeenCalled();
-  }
-);
+test.each([
+  { claimGranularity: 'manifest' },
+  { contributionMode: 'transcription' },
+  { preventCanvasClaimRelease: true },
+] as const)('keeps canvas release unavailable for project configuration %j', async config => {
+  const { release, siteApi } = setup({ config });
+  await expect(release()).rejects.toThrow('Individual canvas claims cannot be released in this project');
+  expect(siteApi.updateTask).not.toHaveBeenCalled();
+});
 
 test('still accepts the original canvas revoke request without the task ID', async () => {
   const { release, siteApi } = setup({ body: { canvasId: 6, manifestId: 5 } });

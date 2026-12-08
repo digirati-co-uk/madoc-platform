@@ -37,6 +37,7 @@ export type ProjectConfiguration = TabularProjectConfigurationFields & {
   allowManifestNavigation: boolean;
   allowCanvasNavigation: boolean;
   claimGranularity: 'canvas' | 'manifest';
+  preventCanvasClaimRelease?: boolean;
   maxContributionsPerResource: false | number;
   revisionApprovalsRequired: number;
   allowSubmissionsWhenCanvasComplete: boolean;
@@ -241,6 +242,7 @@ export type ProjectConfigurationNEW = TabularProjectConfigurationFields & {
   showRandomManifestAfterSubmission?: boolean; // new
   forkMode?: boolean;
   claimGranularity: 'canvas' | 'manifest';
+  preventCanvasClaimRelease?: boolean;
 
   // new parent
   assigningCanvas?: {

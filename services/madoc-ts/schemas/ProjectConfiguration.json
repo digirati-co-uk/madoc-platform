@@ -88,6 +88,9 @@
           ],
           "type": "string"
         },
+        "preventCanvasClaimRelease": {
+          "type": "boolean"
+        },
         "maxContributionsPerResource": {
           "anyOf": [
             {

@@ -40,7 +40,11 @@ export const deleteResourceClaim: RouteMiddleware<
   );
 
   if (claim.canvasId) {
-    if (config.claimGranularity === 'manifest' || config.contributionMode === 'transcription') {
+    if (
+      config.claimGranularity === 'manifest' ||
+      config.contributionMode === 'transcription' ||
+      (config.preventCanvasClaimRelease && !isTaskAdmin)
+    ) {
       throw new RequestError('Individual canvas claims cannot be released in this project');
     }
 

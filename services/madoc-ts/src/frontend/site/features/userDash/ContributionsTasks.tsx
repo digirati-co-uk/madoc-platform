@@ -4,17 +4,25 @@ import { Link } from 'react-router-dom';
 import { BaseTask } from '../../../../gateway/tasks/base-task';
 import { ProjectFull } from '../../../../types/project-full';
 import { parseUrn } from '../../../../utility/parse-urn';
+import { isDraftResourceClaim } from '../../../../utility/claim-utilities';
 import { ButtonRow, TinyButton } from '../../../shared/navigation/Button';
 import { GridContainer, HalfGird } from '../../../shared/layout/Grid';
 import { Heading3, Subheading3 } from '../../../shared/typography/Heading3';
 import { Status } from '../../../shared/atoms/Status';
 import { TableContainer, TableEmpty, TableRow, TableRowLabel } from '../../../shared/layout/Table';
 import { HrefLink } from '../../../shared/utility/href-link';
+import { useProjectByTask } from '../../../shared/hooks/use-project-by-task';
+import { ReleaseCanvasClaim } from '../../../tailwind/components/ReleaseCanvasClaim';
 import { isContributor } from '../../../shared/utility/user-roles';
 import { useRelativeLinks } from '../../hooks/use-relative-links';
 import { useUserHomepage } from '../../hooks/use-user-homepage';
 
-export const ContributionsTasks: React.FC = () => {
+function DashboardCanvasRelease({ task }: { task: BaseTask }) {
+  const project = useProjectByTask(task);
+  return project ? <ReleaseCanvasClaim task={task} project={project} className="mt-1" /> : null;
+}
+
+export function ContributionsTasks() {
   const { t } = useTranslation();
   const { data } = useUserHomepage();
   const createLink = useRelativeLinks();
@@ -98,6 +106,9 @@ export const ContributionsTasks: React.FC = () => {
                   </TableRowLabel>
                   <TableRowLabel>
                     <Link to={getLink(task)}>{task.name}</Link>
+                    {isDraftResourceClaim(task) && task.subject && parseUrn(task.subject)?.type === 'canvas' ? (
+                      <DashboardCanvasRelease task={task} />
+                    ) : null}
                   </TableRowLabel>
                 </TableRow>
               ))
@@ -130,4 +141,4 @@ export const ContributionsTasks: React.FC = () => {
       </GridContainer>
     </>
   );
-};
+}
