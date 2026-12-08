@@ -38,7 +38,9 @@ export function CollectionImportTask({ task, manifestImportStats, statusBar }: C
   const etaSeconds = estimateRemainingSeconds(task.created_at, importedTotal, remainingTotal);
   const canCompleteWithFailures =
     task.status !== 3 &&
+    !!task.state.resourceId &&
     !task.state.skipFailedManifests &&
+    importedTotal > 0 &&
     failedTotal > 0 &&
     manifestImportStats?.total === manifestTotal &&
     importedTotal + failedTotal === manifestImportStats.total;
@@ -62,9 +64,6 @@ export function CollectionImportTask({ task, manifestImportStats, statusBar }: C
   });
 
   const [completeWithFailures, completeWithFailuresStatus] = useMutation(async () => {
-    if (!window.confirm(t('Complete this collection without the failed manifests?'))) {
-      return;
-    }
     await api.updateTask(task.id, {
       status: 0,
       status_text: 'completing without failed manifests',
@@ -128,7 +127,7 @@ export function CollectionImportTask({ task, manifestImportStats, statusBar }: C
             <button
               type="button"
               className="rounded bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-              disabled={retryFailedStatus.isLoading}
+              disabled={retryFailedStatus.isLoading || completeWithFailuresStatus.isLoading}
               onClick={() => retryFailed()}
             >
               {t('Re-import failed manifests ({{count}})', { count: failedTotal })}
@@ -138,8 +137,14 @@ export function CollectionImportTask({ task, manifestImportStats, statusBar }: C
             <button
               type="button"
               className="rounded bg-amber-700 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-              disabled={completeWithFailuresStatus.isLoading || completeWithFailuresStatus.isSuccess}
-              onClick={() => completeWithFailures()}
+              disabled={
+                retryFailedStatus.isLoading || completeWithFailuresStatus.isLoading || completeWithFailuresStatus.isSuccess
+              }
+              onClick={() => {
+                if (window.confirm(t('Complete this collection without the failed manifests?'))) {
+                  void completeWithFailures();
+                }
+              }}
             >
               {t('Complete without failed manifests ({{count}})', { count: failedTotal })}
             </button>
