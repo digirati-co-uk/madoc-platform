@@ -87,7 +87,10 @@ export function contributionSettingsGroups(template: ProjectConfigTemplate) {
     },
     {
       title: 'Assigning canvases',
-      fields: [...fields.filter(field => field.path.startsWith('assigningCanvas.')), ...select('randomCanvas')],
+      fields: [
+        ...fields.filter(field => field.path.startsWith('assigningCanvas.')),
+        ...select('randomCanvas', 'preventCanvasClaimRelease'),
+      ],
     },
     {
       title: 'Contribution panel',

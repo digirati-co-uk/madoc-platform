@@ -294,6 +294,9 @@
           ],
           "type": "string"
         },
+        "preventCanvasClaimRelease": {
+          "type": "boolean"
+        },
         "assigningCanvas": {
           "type": "object",
           "properties": {

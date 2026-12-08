@@ -12,6 +12,7 @@ export function useReleaseCanvasClaim() {
     await api.revokeResourceClaimOnCanvas(projectId, claim);
     await Promise.all([
       cache.invalidateQueries('contributor-tasks'),
+      cache.invalidateQueries('current-user'),
       cache.invalidateQueries(['getSiteProjectCanvasTasks', { args: [projectId, claim.canvasId] }]),
       cache.invalidateQueries(['getSiteProjectManifestTasks', { args: [projectId, claim.manifestId] }]),
     ]);

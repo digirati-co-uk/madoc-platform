@@ -729,6 +729,11 @@ const PANEL_DEFINITIONS: SettingsPageDefinition[] = [
           toggle('assign.sequential', 'Assign images in order', 'assigningCanvas.priorityRandomness'),
           toggle('assign.random', 'Assign images at random', 'assigningCanvas.randomlyAssignCanvas'),
           toggle('assign.randomCanvas', 'Pick a random image when picking a random resource', 'randomCanvas'),
+          positive('assign.releaseCanvas', 'Allow contributors to release canvases', 'preventCanvasClaimRelease', {
+            help: 'Contributors can release their own unsubmitted canvas claims so someone else can take them.',
+            visibleWhen: values =>
+              values['assign.granularity'] !== 'manifest' && values['contrib.mode'] !== 'transcription',
+          }),
           {
             kind: 'number',
             id: 'assign.short',
