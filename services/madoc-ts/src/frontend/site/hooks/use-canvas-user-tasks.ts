@@ -53,7 +53,8 @@ export function useCanvasUserTasks() {
           await invalidate();
         }
       }
-    }
+    },
+    { throwOnError: true }
   );
 
   return useMemo(() => {

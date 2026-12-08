@@ -517,16 +517,17 @@ export const revisionStore: RevisionsModel = {
         return;
       }
       const oldRevision = state.revisions[revisionId];
-      if (state.unsavedRevisionIds.indexOf(revisionId) !== -1) {
-        const newRevision = await createRevision(oldRevision, status);
-        actions.importRevision({ revisionRequest: newRevision });
-
+      const unsaved = state.unsavedRevisionIds.includes(revisionId);
+      const newRevision = await (unsaved ? createRevision : updateRevision)(oldRevision, status);
+      const editedWhileSaving = helpers.getState().revisions[revisionId] !== oldRevision;
+      actions.importRevision({ revisionRequest: newRevision });
+      if (unsaved) {
         actions.saveRevision({ revisionId });
-      } else {
-        // disable this for now.
-        const newRevision = await updateRevision(oldRevision, status);
-        actions.importRevision({ revisionRequest: newRevision });
       }
+      return {
+        saved: newRevision,
+        unchangedLocal: editedWhileSaving ? undefined : helpers.getState().revisions[revisionId],
+      };
     }
   ),
 

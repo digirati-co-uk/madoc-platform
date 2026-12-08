@@ -30,7 +30,7 @@ export const SubmitWithoutPreview: EditorRenderingConfig['SubmitButton'] = ({
   );
   const deselectRevision = useDeselectRevision();
 
-  const [saveRevision, { isLoading, reset }] = useMutation(async (status: string) => {
+  const [saveRevision, { isLoading, isError, reset }] = useMutation(async (status: string) => {
     if (!currentRevision) {
       throw new Error(t('Unable to save your submission'));
     }
@@ -51,18 +51,14 @@ export const SubmitWithoutPreview: EditorRenderingConfig['SubmitButton'] = ({
   return (
     <div style={{ padding: '0.5em 1em' }}>
       {validationMessage}
+      {isError ? (
+        <div role="alert" className="mb-2 text-red-700">
+          {t('Error - Unable to save your submission')}
+        </div>
+      ) : null}
       <ButtonRow>
         {!disableSaveForLater ? (
-          <Button
-            data-cy="save-later-button"
-            disabled={isLoading}
-            onClick={() => {
-              saveRevision('draft').then(() => {
-                // deselectRevision();
-                // No need for this.
-              });
-            }}
-          >
+          <Button data-cy="save-later-button" disabled={isLoading} onClick={() => saveRevision('draft')}>
             {t('Save for later')}
           </Button>
         ) : null}
@@ -72,9 +68,11 @@ export const SubmitWithoutPreview: EditorRenderingConfig['SubmitButton'] = ({
           disabled={isLoading || !canSubmit}
           $primary
           onClick={() => {
-            saveRevision('submitted').then(() => {
-              deselectRevision();
-              reset();
+            saveRevision('submitted', {
+              onSuccess: () => {
+                deselectRevision();
+                reset();
+              },
             });
           }}
         >
