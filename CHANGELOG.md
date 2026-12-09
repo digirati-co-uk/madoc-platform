@@ -7,17 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/digirati-co-uk/madoc-platform/compare/v2.5.0...main)
 
-<!--
-
 ### Added
+
+- Let project administrators remove finished or failed exports from the project’s export list after confirming.
 
 ### Changed
 
+- Reduced memory use when building large project exports.
+
 ### Fixed
 
-### Removed
-
--->
+- Automatically resume interrupted project exports from saved progress in the same task. Show a failure if repeated attempts make no progress.
 
 ## [v2.5.0](https://github.com/digirati-co-uk/madoc-platform/compare/v2.4.7...v2.5.0)
 

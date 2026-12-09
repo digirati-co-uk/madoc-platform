@@ -164,9 +164,11 @@ const worker = new Worker(
             throw err;
           });
         case exportResource.type:
-          return await exportResource.jobHandler(job.name, job.data.taskId, contextualApi).catch(err => {
-            throw err;
-          });
+          return await exportResource
+            .jobHandler(job.name, job.data.taskId, contextualApi, !!job.data.exportRecovery)
+            .catch(err => {
+              throw err;
+            });
 
         default:
           // No our task.

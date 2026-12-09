@@ -5,6 +5,7 @@ import {
   isExportRunActive,
   percentOf,
   sortExportTasks,
+  visibleProjectExports,
 } from '../../../src/frontend/admin/components/ProjectExportSnippet/export-run';
 import { getScopeLabel, getScopeProblem } from '../../../src/frontend/admin/features/standard-export-scope/scope';
 
@@ -65,6 +66,22 @@ describe('export run helpers', () => {
     ] as any[];
     expect(sortExportTasks(tasks).map(task => task.id)).toEqual(['new', 'old', 'none']);
     expect(tasks.map(task => task.id)).toEqual(['old', 'none', 'new']);
+  });
+
+  test('a queued retry hides its failed predecessor and preserves downloadable partial exports', () => {
+    const tasks = [
+      { id: 'old-failure', status: -1, state: { exportRun: run({ phase: 'failed' }) } },
+      { id: 'partial', status: 3, state: { exportRun: run({ phase: 'partial', artifactReady: true }) } },
+      { id: 'new-queued', status: 0, state: { exportRun: run({ phase: 'queued', retryOf: 'old-failure' }) } },
+      { id: 'partial-retry', status: 0, state: { exportRun: run({ phase: 'queued', retryOf: 'partial' }) } },
+      { id: 'unretried-failure', status: -1, state: { exportRun: run({ phase: 'failed' }) } },
+    ] as Parameters<typeof visibleProjectExports>[0];
+    expect(visibleProjectExports(tasks).map(task => task.id)).toEqual([
+      'partial',
+      'new-queued',
+      'partial-retry',
+      'unretried-failure',
+    ]);
   });
 });
 

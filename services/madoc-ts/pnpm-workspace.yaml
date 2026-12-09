@@ -43,6 +43,7 @@ overrides:
   ws: ^8.21.3
 
 patchedDependencies:
+  compress-commons@7.0.1: patches/compress-commons@7.0.1.patch
   react-data-grid@7.0.0-beta.59: patches/react-data-grid@7.0.0-beta.59.patch
 
 peerDependencyRules:

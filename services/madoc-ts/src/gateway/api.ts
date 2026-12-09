@@ -967,6 +967,12 @@ export class ApiClient {
     );
   }
 
+  async removeProjectExport(id: string, taskId: string) {
+    await this.request<void>(`/api/madoc/projects/${encodeURIComponent(id)}/export/${encodeURIComponent(taskId)}`, {
+      method: 'DELETE',
+    });
+  }
+
   getProjectExportDownloadUrl(id: string, taskId: string) {
     return this.projectExportFileUrl(id, taskId, 'download');
   }

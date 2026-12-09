@@ -24,6 +24,7 @@ interface ProjectExportSnippetProps {
   onDownload?: (output: any) => void;
 
   apiDownload?: boolean;
+  allowRemove?: boolean;
   onRefresh?: () => void;
 }
 
@@ -37,6 +38,7 @@ export function ProjectExportSnippet({
   taskLink,
   onDownload,
   apiDownload,
+  allowRemove,
   onRefresh,
 }: ProjectExportSnippetProps) {
   const output = task.parameters[0].output;
@@ -82,6 +84,13 @@ export function ProjectExportSnippet({
     }
   );
   const retriedTaskId = retryStatus.data?.task?.id;
+  const [removeExport, removal] = useMutation(
+    async () => {
+      if (!api || !taskId || projectId === undefined) throw new Error('Cannot remove this export');
+      await api.removeProjectExport(String(projectId), taskId);
+    },
+    { onSuccess: onRefresh }
+  );
 
   const onDownloadButton = () => {
     setLegacyDownloadError(undefined);
@@ -102,6 +111,26 @@ export function ProjectExportSnippet({
   const errorsUrl = canUseApi ? api.getProjectExportErrorsUrl(String(projectId), taskId) : undefined;
   const isRetrying = retryStatus.status === 'loading';
   const canRetry = !!run && (run.phase === 'partial' || run.phase === 'failed') && canUseApi;
+  const canRemove = allowRemove && canUseApi && (task.status === -1 || task.status === 3);
+  const removeAction = canRemove ? (
+    <Button
+      type="button"
+      disabled={removal.isLoading || removal.isSuccess || isRetrying || manualStatus.isLoading}
+      onClick={() => {
+        const message = task.parameters[0].runId
+          ? 'Remove this export and delete its downloads?'
+          : 'Remove this export from the project list?';
+        if (window.confirm(message)) void removeExport();
+      }}
+    >
+      {removal.isLoading ? 'Removing…' : 'Remove export'}
+    </Button>
+  ) : null;
+  const removeError = removal.error ? (
+    <p className="m-0 text-[0.9em] text-red-800" role="alert">
+      {errorText(removal.error, 'Could not remove this export.')}
+    </p>
+  ) : null;
   const failureReason = run?.phase === 'failed' ? getExportFailureReason(task) : undefined;
   const showErrorReport = !!run && run.artifactReady && !!errorsUrl && (run.phase === 'partial' || run.failed > 0);
 
@@ -177,7 +206,7 @@ export function ProjectExportSnippet({
               <Button
                 type="button"
                 $primary={!run.artifactReady}
-                disabled={isRetrying || !!retriedTaskId}
+                disabled={isRetrying || !!retriedTaskId || removal.isLoading || removal.isSuccess}
                 onClick={() => retryFailed()}
               >
                 {isRetrying
@@ -189,6 +218,7 @@ export function ProjectExportSnippet({
                       : 'Retry export'}
               </Button>
             ) : null}
+            {removeAction}
           </div>
           {retriedTaskId ? (
             <p role="status" className="m-0 text-[0.9em]">
@@ -200,6 +230,7 @@ export function ProjectExportSnippet({
               {errorText(retryStatus.error, 'Could not retry this export.')}
             </p>
           ) : null}
+          {removeError}
         </div>
       ) : (
         <div className="flex flex-col gap-2 sm:items-end sm:self-center">
@@ -207,7 +238,7 @@ export function ProjectExportSnippet({
             <Button
               type="button"
               $primary
-              disabled={manualStatus.status === 'loading'}
+              disabled={manualStatus.isLoading || removal.isLoading || removal.isSuccess}
               onClick={() => manuallyComplete()}
             >
               {manualStatus.status === 'loading' ? 'Updating…' : 'Manually complete'}
@@ -221,6 +252,8 @@ export function ProjectExportSnippet({
               </Button>
             </div>
           ) : null}
+          {removeAction}
+          {removeError}
           {manualStatus.error ? (
             <p className="m-0 text-[0.9em] text-red-800" role="alert">
               {errorText(manualStatus.error, 'Could not update the task.')}

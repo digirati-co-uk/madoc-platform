@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { createReadStream, promises as fs } from 'fs';
+import { sql } from 'slonik';
 import { getProject } from '../../database/queries/project-queries';
 import { exportArchive, exportErrorReport } from '../../extensions/project-export/export-artifact';
 import {
@@ -10,7 +11,7 @@ import {
 import type { ExportPlan, ExportResourceRequest } from '../../extensions/project-export/types';
 import { api } from '../../gateway/api.server';
 import * as exportResourceTask from '../../gateway/tasks/export-resource-task';
-import { ProjectExportRepository } from '../../repository/project-export-repository';
+import { projectExportSiteLock, ProjectExportRepository } from '../../repository/project-export-repository';
 import type { RouteMiddleware, ServerContext } from '../../types/route-middleware';
 import { NotFound } from '../../utility/errors/not-found';
 import { RequestError } from '../../utility/errors/request-error';
@@ -60,15 +61,18 @@ async function scheduleProjectExport(
   request: Omit<ExportResourceRequest, 'runId' | 'output' | 'subject' | 'context'>,
   title: string,
   summary?: string,
-  retryOf?: string
+  retryOf?: { id: string; taskId: string }
 ) {
   const { auth, project, siteApi, repository } = services;
   const runId = randomUUID();
   const subject = { type: 'project' as const, id: project.id };
   const projectSlug = request.projectSlug ?? project.slug ?? `project-${project.id}`;
   const slug =
-    projectSlug.replace(/[^\w-]+/gu, '-').replace(/^-+/, '').slice(0, 60).replace(/-+$/, '') ||
-    `project-${project.id}`;
+    projectSlug
+      .replace(/[^\w-]+/gu, '-')
+      .replace(/^-+/, '')
+      .slice(0, 60)
+      .replace(/-+$/, '') || `project-${project.id}`;
   const date = new Date().toISOString().slice(0, 10);
   const output: ExportResourceRequest['output'] = {
     type: 'zip',
@@ -77,9 +81,13 @@ async function scheduleProjectExport(
     options: { tempDir: `project-runs/${runId}` },
   };
   const fullRequest = { ...request, subject, context: subject, output, runId, projectSlug };
-  await repository.register(runId, auth.siteId, project.id, auth.id, fullRequest, retryOf);
+  await repository.register(runId, auth.siteId, project.id, auth.id, fullRequest, retryOf?.id);
   const task = await siteApi.newTask(
-    exportResourceTask.createTask(fullRequest, auth.id, auth.siteId, { label: title, summary })
+    exportResourceTask.createTask(fullRequest, auth.id, auth.siteId, {
+      label: title,
+      summary,
+      retryOf: retryOf?.taskId,
+    })
   );
   await repository.attach(runId, task.id);
   context.response.body = { task };
@@ -148,7 +156,43 @@ export const retryProjectExport: RouteMiddleware<ProjectExportParams> = async co
   const task = await services.siteApi.getTask<exportResourceTask.ExportResourceTask>(context.params.taskId);
   if (task.status !== -1 && task.state?.exportRun?.phase !== 'partial')
     throw new RequestError('This export has no failed work to retry');
-  await scheduleProjectExport(context, services, run.request, task.name, task.description, run.id);
+  await scheduleProjectExport(context, services, run.request, task.name, task.description, {
+    id: run.id,
+    taskId: context.params.taskId,
+  });
+};
+
+export const removeProjectExport: RouteMiddleware<ProjectExportParams> = async context => {
+  const { auth, project, siteApi } = await getProjectExportContext(context);
+  const { taskId } = context.params;
+  await context.connection.transaction(async db => {
+    const run = await new ProjectExportRepository(db).getForTask(auth.siteId, project.id, taskId);
+    if (run) {
+      const locked = await db.oneFirst<boolean>(
+        sql`select pg_try_advisory_xact_lock(${projectExportSiteLock}, ${auth.siteId})`
+      );
+      if (!locked) throw new RequestError('Another export is running. Try removing this export once it finishes.');
+    }
+    const task = await siteApi.getTask<exportResourceTask.ExportResourceTask>(taskId, { detail: true });
+    if (
+      task.id !== taskId ||
+      task.type !== exportResourceTask.type ||
+      task.subject !== `urn:madoc:project:${project.id}` ||
+      task.parameters?.[0]?.runId !== run?.id
+    )
+      throw new NotFound();
+    if (task.status !== -1 && task.status !== 3)
+      throw new RequestError('Wait for the export to finish before removing it');
+
+    if (run) {
+      // A retry can still reference the staged work. Leave it to the staging-cleanup job.
+      await fs.rm(exportArchive(run.id), { force: true });
+      await fs.rm(exportErrorReport(run.id), { force: true });
+    }
+    // Legacy tasks share download paths, so only remove their task record.
+    await siteApi.deleteTask(taskId);
+  });
+  context.status = 204;
 };
 
 function projectExportFile(errors = false): RouteMiddleware<ProjectExportParams & { slug: string }> {

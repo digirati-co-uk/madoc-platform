@@ -72,22 +72,30 @@ export async function publishExportArchive(
   await writeCandidate(target, async candidate => {
     const zip = new ZipStream({ zlib: { level: 3 }, forceZip64: true });
     const output = pipeline(zip, createWriteStream(candidate));
-    // Handle output failure even while the entry source is blocked on reading another page.
-    void output.catch(() => undefined);
+    // Avoid accumulating a reaction on the archive-wide promise for every entry.
+    const outputFailure = new AbortController();
+    void output.catch(error => outputFailure.abort(error));
     let count = 0;
     try {
       for await (const entry of entries) {
+        outputFailure.signal.throwIfAborted();
+        const name = `${root}/${safeExportPath(entry.path)}`;
         const source = createReadStream(entry.disk_path);
-        await Promise.race([
-          new Promise<void>((resolve, reject) => {
+        let abortEntry: (() => void) | undefined;
+        try {
+          await new Promise<void>((resolve, reject) => {
+            abortEntry = () => reject(outputFailure.signal.reason);
+            outputFailure.signal.addEventListener('abort', abortEntry, { once: true });
             source.once('error', reject);
-            zip.entry(source, { name: `${root}/${safeExportPath(entry.path)}`, date: started }, err => {
+            zip.entry(source, { name, date: started }, err => {
               if (err) reject(err);
               else resolve();
             });
-          }),
-          output,
-        ]).finally(() => source.destroy());
+          });
+        } finally {
+          if (abortEntry) outputFailure.signal.removeEventListener('abort', abortEntry);
+          source.destroy();
+        }
         count++;
       }
       zip.finalize();

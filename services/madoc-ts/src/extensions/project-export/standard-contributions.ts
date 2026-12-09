@@ -125,7 +125,7 @@ async function* contributionRows(db: DatabasePoolConnectionType, run: ProjectExp
             select capture_model_id from iiif_project where site_id = ${run.site_id} and id = ${run.project_id}
           )
           and m.id > ${cursor}::uuid
-        order by m.id limit 48
+        order by m.id limit 8
       )
       select m.id, doc.document_data, membership.parent_id as manifest_id, membership.subject_id as canvas_id,
         membership.item_index as canvas_index, manifest.source as manifest_source, canvas.source as canvas_source,

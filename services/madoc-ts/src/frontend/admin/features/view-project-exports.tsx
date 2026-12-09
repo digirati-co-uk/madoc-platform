@@ -4,7 +4,7 @@ import { ExportResourceTask } from '../../../gateway/tasks/export-resource-task'
 import { apiHooks } from '../../shared/hooks/use-api-query';
 import { Button, ButtonRow, SmallButton } from '../../shared/navigation/Button';
 import { HrefLink } from '../../shared/utility/href-link';
-import { getExportRun, isExportRunActive, sortExportTasks } from '../components/ProjectExportSnippet/export-run';
+import { getExportRun, isExportRunActive, visibleProjectExports } from '../components/ProjectExportSnippet/export-run';
 import { ProjectExportSnippet } from '../components/ProjectExportSnippet/ProjectExportSnippet';
 
 const POLL_INTERVAL = 4000;
@@ -26,7 +26,7 @@ export function ViewProjectExports({ hideCreate, title = 'Project exports' }: Vi
     { refetchInterval: polling ? POLL_INTERVAL : false }
   );
 
-  const tasks = useMemo(() => sortExportTasks((data?.tasks || []) as ExportResourceTask[]), [data]);
+  const tasks = useMemo(() => visibleProjectExports((data?.tasks || []) as ExportResourceTask[]), [data]);
   const visibleTasks = showAll ? tasks : tasks.slice(0, INITIAL_COUNT);
   const hasActiveRun = tasks.some(task => isExportRunActive(getExportRun(task)));
 
@@ -64,6 +64,7 @@ export function ViewProjectExports({ hideCreate, title = 'Project exports' }: Vi
               onRefresh={refetch}
               task={task}
               apiDownload
+              allowRemove
               flex
             />
           ))}

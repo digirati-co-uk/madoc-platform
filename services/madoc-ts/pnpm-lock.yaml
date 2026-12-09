@@ -35,6 +35,7 @@ overrides:
   ws: ^8.21.3
 
 patchedDependencies:
+  compress-commons@7.0.1: d7780391c2c45f1de816fdda48b874f3dbecf3eb4d8f4424b30587fe4664fb13
   react-data-grid@7.0.0-beta.59: 71d6303f1bfb7c9de65cd39000c7e3a122df2191cb72a219ad8779c412c09af5
 
 importers:
@@ -14334,7 +14335,7 @@ snapshots:
 
   commondir@1.0.1: {}
 
-  compress-commons@7.0.1:
+  compress-commons@7.0.1(patch_hash=d7780391c2c45f1de816fdda48b874f3dbecf3eb4d8f4424b30587fe4664fb13):
     dependencies:
       crc-32: 1.2.2
       crc32-stream: 7.0.1
@@ -20865,7 +20866,7 @@ snapshots:
 
   zip-stream@7.0.5:
     dependencies:
-      compress-commons: 7.0.1
+      compress-commons: 7.0.1(patch_hash=d7780391c2c45f1de816fdda48b874f3dbecf3eb4d8f4424b30587fe4664fb13)
       normalize-path: 3.0.0
       readable-stream: 4.7.0
 
