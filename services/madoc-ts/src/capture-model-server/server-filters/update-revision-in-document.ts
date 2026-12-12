@@ -328,14 +328,21 @@ export function updateRevisionInDocument(
 
             // then we are doing an insertion.
             const [beforeId] = mutation.before;
-            const beforeIndex = (entity.properties[mutation.term] as any[]).findIndex(r => r && r.id === beforeId);
-            const list = entity.properties[mutation.term as any] as any[];
-            list.splice(beforeIndex !== -1 ? beforeIndex + 1 : existing !== -1 ? existing : list.length, 0, toPush);
+            const list = entity.properties[mutation.term] as Array<typeof toPush | null>;
+            const beforeIndex = list.findIndex(item => item?.id === beforeId);
+            let insertionIndex = existing !== -1 ? existing : list.length;
+            if (beforeIndex !== -1) {
+              insertionIndex = beforeIndex + 1;
+            } else if (mutation.type === 'field' && mutation.preserveOcrOrder && beforeId === null) {
+              const revisedIndex = toPush.revises ? list.findIndex(item => item?.id === toPush.revises) : -1;
+              insertionIndex = revisedIndex + 1;
+            }
+            list.splice(insertionIndex, 0, toPush);
 
             // Filter our placeholder used to keep track of the correct beforeIndex.
-            (entity.properties[mutation.term as any] as any[]) = (entity.properties[
-              mutation.term as any
-            ] as any[]).filter(r => r !== null);
+            (entity.properties[mutation.term as any] as any[]) = (
+              entity.properties[mutation.term as any] as any[]
+            ).filter(r => r !== null);
           }
         }
       },
