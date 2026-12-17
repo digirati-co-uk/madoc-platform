@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fixed the search results page showing the previous results after a second search from the site header. ([MAD-1633](https://digirati.atlassian.net/browse/MAD-1633))
 - Automatically resume interrupted project exports from saved progress in the same task. Show a failure if repeated attempts make no progress.
 
 ## [v2.5.0](https://github.com/digirati-co-uk/madoc-platform/compare/v2.4.7...v2.5.0)
