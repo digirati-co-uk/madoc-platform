@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import type { InternationalString } from '@iiif/presentation-3';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from 'react-query';
+import { useLocation } from 'react-router-dom';
 import {
   Configure,
   Highlight,
@@ -676,7 +677,7 @@ function ClearSearchFilters({ defaultResourceType }: { defaultResourceType?: Typ
       className="mb-4 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-default disabled:opacity-50"
       disabled={!hasRefinements}
       onClick={() =>
-        setIndexUiState(current => ({
+        setIndexUiState((current): typeof current => ({
           ...current,
           page: 1,
           refinementList: defaultResourceType ? { resource_type: [defaultResourceType] } : {},
@@ -868,6 +869,12 @@ function MetadataFacetSections({ facets, custom }: { facets: TypesenseMetadataFa
 }
 
 export function TypesenseSearch() {
+  // Header searches use React Router's pushState, which InstantSearch's popstate listener misses.
+  const location = useLocation();
+  return <SearchPage key={location.key} />;
+}
+
+function SearchPage() {
   const site = useSite();
   const api = useApi();
   const { project: siteConfiguration } = useSiteConfiguration();
