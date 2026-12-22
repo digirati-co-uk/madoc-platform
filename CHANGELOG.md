@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fixed the Annotations panel showing the same ALTO OCR text twice when a line and its text both have a region. ([MAD-1634](https://digirati.atlassian.net/browse/MAD-1634))
 - Fixed the search results page showing the previous results after a second search from the site header. ([MAD-1633](https://digirati.atlassian.net/browse/MAD-1633))
 - Automatically resume interrupted project exports from saved progress in the same task. Show a failure if repeated attempts make no progress.
 
