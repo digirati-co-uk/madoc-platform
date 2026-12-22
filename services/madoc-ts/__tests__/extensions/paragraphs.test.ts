@@ -5,6 +5,7 @@ import { structureToFlatStructureDefinition } from '../../src/frontend/shared/ca
 import { createRevisionRequestFromStructure } from '../../src/frontend/shared/capture-models/helpers/create-revision-request';
 import { CaptureModel } from '../../src/frontend/shared/capture-models/types/capture-model';
 import { ApiClient } from '../../src/gateway/api';
+import { visitCaptureModelAnnotations } from '../../src/utility/visit-capture-model-annotations';
 
 function template(): CaptureModel {
   return {
@@ -35,6 +36,39 @@ function line(): CaptureModel['document'] {
     properties: { text: [{ id: 'text', type: 'text-field', label: 'Text', value: 'OCR content' }] },
   };
 }
+
+test('the viewer shows each OCR line once even when its text has its own box', () => {
+  const paragraph = line();
+  paragraph.profile = PARAGRAPHS_PROFILE;
+  paragraph.labelledBy = 'lines';
+  paragraph.selector = { id: 'block', type: 'box-selector', state: {} };
+  paragraph.properties = {
+    lines: [10, 40].map(y => {
+      const row = line();
+      row.id = `line-${y}`;
+      row.labelledBy = 'text';
+      row.properties.text[0].id = `text-${y}`;
+      row.selector = { id: row.id, type: 'box-selector', state: { x: 5, y, width: 100, height: 20 } };
+      row.properties.text[0].selector = { ...row.selector, id: `word-${y}` };
+      return row;
+    }),
+  };
+  const emit = jest.fn();
+  visitCaptureModelAnnotations(
+    paragraph,
+    { selectorsOnly: true, includeUnlocated: false, tabularSelectors: new Map() },
+    emit
+  );
+  expect(emit.mock.calls.map(([id]) => id)).toEqual(['line-10', 'line-40']);
+
+  emit.mockClear();
+  visitCaptureModelAnnotations(
+    paragraph,
+    { selectorsOnly: false, includeUnlocated: true, tabularSelectors: new Map() },
+    emit
+  );
+  expect(emit.mock.calls.map(([id]) => id)).toEqual(['line', 'line-10', 'text-10', 'line-40', 'text-40']);
+});
 
 test.each([false, true])(
   'OCR imports derive fields from the document (paragraphs: %s) and detach the shared structure',
